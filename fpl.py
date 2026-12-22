@@ -209,6 +209,7 @@ def _run(a):
         log(f"  backtest skipped: {e}"); btr = None
     s_prefs = sig_prefs()                            # prefs.local.json may just have changed: do not rebuild again next run
     data = fr.build_data(boot, fixtures, hist, prefs, my, news, btr, bt.sets_for_page(tms, prefs))
+    bt.save_forecast(data, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
     size = fr.write_html(data, HTML)
     nxt = data["meta"]["gw_next"]
     state.update({"setup_done": True, "code": s_code, "prefs": s_prefs, "data_sig": sig, "gw_next": nxt,

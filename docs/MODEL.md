@@ -100,7 +100,7 @@ The three weights (default **60 / 25 / 15**) are adjustable live with the slider
 <sub>The Model tab: a verdict at the top, your active set pinned with its rank on every measure, then the best sets and the named presets.</sub>
 </div>
 
-The question it answers: ***which settings would have worked best so far?*** It runs the pipeline again for every finished gameweek **using only data from before that gameweek**: team ratings fitted on earlier matches, player histories cut, season stats recomputed from the cut data, injury flags neutral (past news is not stored). It then scores the result on what actually happened. Nothing from the future leaks in.
+The question it answers: ***which settings would have worked best so far?*** It runs the pipeline again for every finished gameweek **using only data from before that gameweek**: team ratings fitted on earlier matches, player histories cut, season stats recomputed from the cut data, injury flags neutral (past news is not in the API). It then scores the result on what actually happened. Nothing from the future leaks in.
 
 ### What a "set" is
 
@@ -165,6 +165,10 @@ At the top, a verdict in plain English says whether your team model is tied with
 - Both need `start.bat` (the page is served locally).
 
 `python fpl.py --backtest` prints the same in the terminal: projection accuracy, clean-sheet calibration, the model-vs-official-FDR comparison (including an attack/defence split and mean goal difference per difficulty bucket), the best sets on every measure and the walk-forward test. Results are cached and recomputed only when a gameweek finishes or the model code changes.
+
+### Live forecasts
+
+The backtest cannot judge how injuries are handled, because it treats everyone as fit. So every build before a deadline also saves its forecast for that gameweek in `data/forecasts/gw<N>.json`: projected points, FPL's own `ep_next`, status, chance, news and the AI multiplier. The last build before the deadline counts and later ones are refused. Once the gameweek has finished, `python fpl.py --backtest` reports the mean absolute error of the model (with and without the AI multipliers) and of `ep_next`, for all players and for the flagged ones separately.
 
 ## Auto-pick
 

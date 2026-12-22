@@ -35,6 +35,7 @@ from paths import DATA
 FILE = os.path.join(DATA, "backtest.json")
 SETS_META = os.path.join(DATA, "backtest_sets.json")
 SETS_NPZ = os.path.join(DATA, "backtest_sets.npz")
+FORECASTS = os.path.join(DATA, "forecasts")
 TOPN = {1: 3, 2: 8, 3: 8, 4: 5}
 FIRST_GW = 4
 MIX = [(wo, wp, 100 - wo - wp) for wo in range(0, 101, 5) for wp in range(0, 101 - wo, 5)]
@@ -504,6 +505,40 @@ def _cs_calibration(boot, fixtures, xg_all, prefs, last):
             "brier_base": round(float(np.mean((base - act) ** 2)), 4), "mean_pred": round(float(pred.mean()), 3), "mean_act": round(base, 3)}
 
 
+# ---------------------------------------------------------------- live forecasts (the backtests above assume everyone is fit)
+def save_forecast(data, now):
+    """Keep what this build says about the next gameweek, with the injury news it was based on. Every build before the
+    deadline replaces the last one; nothing is written after it. `now` is a UTC time like FPL's deadlines."""
+    gw, deadline = data["meta"]["gw_next"], data["meta"]["deadline"]
+    if not deadline or now >= deadline:
+        return
+    mult = {a["id"]: a["mult"] for a in (data["ai"] or {}).get("adjustments", []) if a["until"] >= gw}
+    rows = [[p["id"], round(sum(f[3] for f in p["fx"] if f[0] == gw), 2), p["ep"], p["st"], p["chance"], p["news"], mult.get(p["id"], 1)]
+            for p in data["players"] if any(f[0] == gw for f in p["fx"])]
+    os.makedirs(FORECASTS, exist_ok=True)
+    json.dump({"gw": gw, "built_at": now, "keys": ["id", "xp", "ep_next", "status", "chance", "news", "ai_multiplier"], "rows": rows},
+              open(os.path.join(FORECASTS, f"gw{gw}.json"), "w", encoding="utf-8"), ensure_ascii=False)
+
+
+def score_forecasts(hist, finished):
+    """Mean absolute error of the saved forecasts (with and without the AI multipliers) and of FPL's own ep_next, for
+    everyone with a match and for the players FPL had flagged. None until a saved gameweek has finished."""
+    actual, recs, gws = _points_by_gw(hist), [], []
+    for g in range(1, finished + 1):
+        path = os.path.join(FORECASTS, f"gw{g}.json")
+        if os.path.exists(path):
+            gws.append(g)
+            for pid, xp, ep, st, chance, _, mult in json.load(open(path, encoding="utf-8"))["rows"]:
+                y = actual.get(pid, {}).get(g, 0)
+                recs.append((st != "a" or (chance is not None and chance < 100), abs(xp - y), abs(xp * mult - y), abs(ep - y)))
+    if not recs:
+        return None
+    out = {"gws": gws}
+    for name, r in (("all", recs), ("flagged", [x for x in recs if x[0]])):
+        out[name] = {"n": len(r), **{k: round(float(np.mean([x[i] for x in r])), 3) if r else None for i, k in ((1, "xp"), (2, "xp_ai"), (3, "ep"))}}
+    return out
+
+
 def model_key(last, prefs):
     knobs = {k: prefs.get(k) for k in ("prior_strength", "prior_scale", "half_life_gw", "perf_min_minutes", "xg_weight")}
     code = hashlib.md5(open(fm.__file__, "rb").read() + open(__file__, "rb").read()).hexdigest()[:8]
@@ -635,5 +670,11 @@ def main(root, prefs):
             print(f"   team model, picked vs default vs hindsight-best:  " + "  ".join(f"{k} {t['picked'][k]:+.3f}/{t['default'][k]:+.3f}/{t['oracle'][k]:+.3f}" for k in MEAS))
             print(f"   picked minus default: " + "  ".join(f"{k} {t['diff'][k]['mean']:+.3f} (se {t['diff'][k]['se']:.3f}, better in {t['diff'][k]['wins']}/{t['diff'][k]['n']})" for k in MEAS) + f"; changed pick {t['changes']} times")
             print(f"   Score mix by Points, picked vs default vs hindsight-best: {m['picked']:.2f} / {m['default']:.2f} / {m['oracle']:.2f};  picked minus default {m['diff']['mean']:+.3f} (se {m['diff']['se']:.3f}, better in {m['diff']['wins']}/{m['diff']['n']}); value weights picked: {m['value_weights']}")
+    live = score_forecasts(hist, r["finished"])
+    if live:
+        print(f"\n5) Forecasts saved before the deadline, injury news included ({len(live['gws'])} gameweeks: {', '.join(map(str, live['gws']))}). Mean absolute error, lower is better")
+        for name in ("all", "flagged"):
+            a = live[name]
+            print(f"   {name:8} {a['n']:6} player-gameweeks" + (f": model {a['xp']:.3f}, with AI multipliers {a['xp_ai']:.3f}, FPL's ep_next {a['ep']:.3f}" if a["n"] else ""))
     print("\nCaveat: one season, few gameweeks, overlapping windows, today's prices; the best of thousands of sets is flattered by")
     print("being picked on the same data. Treat a tie as a tie.")

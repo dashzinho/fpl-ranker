@@ -275,6 +275,40 @@ class BacktestMaths(unittest.TestCase):
         self.assertEqual((p["mins"], p["pts"], round(p["p90"], 2), round(p["xgi90"], 2), round(p["bn90"], 2)), (180, 8, 4.0, 0.5, 0.5))
 
 
+class Forecasts(unittest.TestCase):
+    """What the app really said before each deadline, kept so that availability can be scored later."""
+    def data(self, xp, deadline="2026-12-26T11:00:00Z"):
+        players = [{"id": 1, "fx": [[17, 3, 1, xp], [18, 4, 0, 9]], "ep": 5.0, "st": "a", "chance": None, "news": ""},
+                   {"id": 2, "fx": [[17, 3, 1, 1.0], [17, 5, 0, 1.0]], "ep": 4.0, "st": "d", "chance": 75, "news": "Knock - 75% chance of playing"},
+                   {"id": 3, "fx": [[18, 3, 1, 2.0]], "ep": 0.0, "st": "a", "chance": None, "news": ""}]                 # no match in GW17
+        return {"meta": {"gw_next": 17, "deadline": deadline}, "players": players, "ai": {"adjustments": [{"id": 2, "mult": 0.5, "until": 17}]}}
+
+    def setUp(self):
+        self.old = bt.FORECASTS
+        self.tmp = tempfile.TemporaryDirectory()
+        bt.FORECASTS = os.path.join(self.tmp.name, "forecasts")
+
+    def tearDown(self):
+        bt.FORECASTS = self.old
+        self.tmp.cleanup()
+
+    def test_the_last_build_before_the_deadline_wins_and_later_ones_are_refused(self):
+        bt.save_forecast(self.data(3.0), "2026-12-25T10:00:00Z")
+        bt.save_forecast(self.data(6.0), "2026-12-26T10:59:00Z")
+        bt.save_forecast(self.data(9.0), "2026-12-26T11:00:00Z")
+        rows = json.load(open(os.path.join(bt.FORECASTS, "gw17.json"), encoding="utf-8"))["rows"]
+        self.assertEqual(rows, [[1, 6.0, 5.0, "a", None, "", 1], [2, 2.0, 4.0, "d", 75, "Knock - 75% chance of playing", 0.5]])
+
+    def test_scores_all_players_and_the_flagged_ones_apart(self):
+        bt.save_forecast(self.data(6.0), "2026-12-26T10:00:00Z")
+        hist = {1: [{"round": 17, "total_points": 4}], 2: [{"round": 17, "total_points": 0}]}
+        self.assertIsNone(bt.score_forecasts(hist, 16))                                       # GW17 not finished yet
+        r = bt.score_forecasts(hist, 17)
+        self.assertEqual(r["gws"], [17])
+        self.assertEqual(r["all"], {"n": 2, "xp": 2.0, "xp_ai": 1.5, "ep": 2.5})             # mean absolute errors
+        self.assertEqual(r["flagged"], {"n": 1, "xp": 2.0, "xp_ai": 1.0, "ep": 4.0})
+
+
 class WeightSets(unittest.TestCase):
     def test_team_sets_contain_the_default_and_presets(self):
         self.assertIn(tuple(bt.TM_DEFAULT[k] for k in bt.TM_KEYS), bt.TM_SETS)

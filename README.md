@@ -222,7 +222,7 @@ app/            fpl_data.py (API + cache), fpl_model.py (team strength + expecte
                 server.py, board_template.html
 docs/           MODEL.md (full model + backtest explanation), demo.gif and screenshots used in this README
 data/           cached API data, state.json, backtest.json, backtest_sets.json/.npz, auto_pick.json, my_team_cache.json,
-                fdr_history.json, history/ (git-ignored)
+                fdr_history.json, forecasts/, history/ (git-ignored)
 output/         fpl_rankings.html (git-ignored, data embedded)
 ```
 
