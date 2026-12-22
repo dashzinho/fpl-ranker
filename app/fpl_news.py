@@ -65,7 +65,7 @@ def _parse(name, raw):
                     _ts(it.findtext(f"{ATOM}updated") or it.findtext(f"{ATOM}published"))))
     res = []
     for title, link, ts in out:
-        title = html.unescape(TAG_RE.sub("", title or "")).strip()
+        title = TAG_RE.sub("", html.unescape(title or "")).strip()
         if title and link and link.startswith(("http://", "https://")) and not EXCLUDE.search(title + " " + link):
             res.append({"src": name, "title": title[:220], "link": link.strip(), "ts": ts})
     return res

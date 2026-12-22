@@ -1,8 +1,32 @@
 """The page is one big hand-written script inside app/board_template.html. A typo there only shows up in a browser,
 so syntax-check it here (needs Node; skipped when Node is not installed)."""
-import os, re, shutil, subprocess, tempfile, unittest
+import json, os, re, shutil, subprocess, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "app"))
+import fpl_news as fn, fpl_report as fr   # noqa: E402
+
+
+class HostileText(unittest.TestCase):
+    """News titles are written by strangers and end up inside a <script> element."""
+    def build(self, title):
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "p.html")
+            fr.write_html({"news": {"items": [{"title": title}]}}, f)
+            html = open(f, encoding="utf-8").read()
+        return len(re.findall(r"<script", html, re.I)), json.loads(re.search(r'<script id="data"[^>]*>(.*?)</script>', html, re.S).group(1))
+
+    def test_a_title_cannot_open_a_script_block(self):
+        clean, _ = self.build("Saka doubt")
+        bad = "</script><script>alert(1)</script> \u2028 & 'quotes'"
+        n, data = self.build(bad)
+        self.assertEqual(n, clean)
+        self.assertEqual(data["news"]["items"][0]["title"], bad)
+
+    def test_double_escaped_tags_are_stripped_from_titles(self):
+        raw = ('<rss><channel><item><title>&amp;lt;script&amp;gt;x&amp;lt;/script&amp;gt; Saka &amp;amp; Rice doubt</title>'
+               '<link>https://example.com/a</link></item></channel></rss>').encode()
+        self.assertEqual(fn._parse("x", raw)[0]["title"], "x Saka & Rice doubt")
 
 
 class PageScript(unittest.TestCase):

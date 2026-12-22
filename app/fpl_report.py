@@ -72,6 +72,9 @@ def build_data(boot, fixtures, hist, prefs, my_team=None, news=None, bt=None, bt
 
 def write_html(data, out_path):
     tpl = open(os.path.join(APP, "board_template.html"), encoding="utf-8").read()
-    html = tpl.replace("__DATA__", json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    blob = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    # headlines and AI text are not ours: without "<" nothing in them can end the <script> element that holds the data
+    blob = blob.replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    html = tpl.replace("__DATA__", blob)
     open(out_path, "w", encoding="utf-8").write(html)
     return os.path.getsize(out_path)
