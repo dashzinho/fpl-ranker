@@ -56,6 +56,7 @@ First run sets itself up (creates `data/` and `output/`, installs `numpy` and `s
 | Nothing changed (results, prices, injury news) | fetches ~2 MB, prints "Up to date", rebuilds nothing |
 | Something changed | re-fetches only the players whose minutes/points changed, rebuilds |
 | A gameweek has just finished (all matches done) | also re-runs the weight-set backtest (about 40 s, once) and, if auto-pick is on, adopts the best team-model set |
+| A new season has started | last season's `data/` is renamed to `data-<year>/` and the app starts clean (your FPL team id changes too) |
 
 **Flags:** `--force` (rebuild anyway) · `--offline` (cached data only) · `--open` (open the page) · `--serve` (local server with the Update button) · `--backtest` (print the backtest report)
 

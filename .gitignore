@@ -3,6 +3,7 @@ __pycache__/
 .venv/
 # cached/parsed data and generated pages (rebuilt by the tool)
 data/
+data-*/
 output/
 *.log
 prefs.local.json

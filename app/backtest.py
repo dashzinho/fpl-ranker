@@ -62,6 +62,17 @@ def _cut_stats(p, rows):
     p["xgi90"] = sum(float(r.get("expected_goal_involvements") or 0) for r in rows) / n90 if n90 else 0.0
     p["bn90"] = sum(r.get("bonus") or 0 for r in rows) / n90 if n90 else 0.0
 
+
+def _points_by_gw(hist):
+    """{player: {gameweek: points}}, both matches of a double gameweek added up."""
+    out = {}
+    for pid, rows in hist.items():
+        d = out[pid] = {}
+        for r in rows:
+            d[r["round"]] = d.get(r["round"], 0) + r["total_points"]
+    return out
+
+
 def _fdr_hist():
     try:
         return json.load(open(os.path.join(DATA, "fdr_history.json"), encoding="utf-8"))
@@ -208,7 +219,7 @@ def compute_sets(boot, fixtures, hist, prefs, log=print):
         return None
     t0 = time.time()
     xg_all = fm.team_match_table(boot, fixtures, hist)
-    actual = {pid: {r["round"]: r["total_points"] for r in rows} for pid, rows in hist.items()}
+    actual = _points_by_gw(hist)
     price = {e["id"]: e["now_cost"] / 10.0 for e in boot["elements"]}
     sets = list(TM_SETS)
     nS, nM = len(sets), len(MIX)
@@ -503,7 +514,7 @@ def compute(boot, fixtures, hist, prefs):
     last = max((e["id"] for e in boot["events"] if e["finished"]), default=0)
     if last < FIRST_GW + 1:
         return None
-    actual = {pid: {r["round"]: r["total_points"] for r in rows} for pid, rows in hist.items()}
+    actual = _points_by_gw(hist)
     price = {e["id"]: e["now_cost"] / 10.0 for e in boot["elements"]}
     recs = []
     xg_all = fm.team_match_table(boot, fixtures, hist)

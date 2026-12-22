@@ -24,12 +24,25 @@ def get(path, retries=3, timeout=40):
     raise RuntimeError(f"FPL API request failed for {path}: {last}")
 
 
-def fetch_core():
+def fetch_core(log=print):
     boot = get("/bootstrap-static/")
     fixtures = get("/fixtures/")
+    season = boot["events"][0]["deadline_time"][:4]
+    try:
+        cached = load_core()[0]["events"][0]["deadline_time"][:4]
+    except FileNotFoundError:
+        cached = season
+    if cached != season:                             # a new season reuses every player, fixture and team id: start clean
+        os.rename(DATA, f"{DATA}-{cached}")
+        os.makedirs(PLAYERS)
+        log(f"  new season: last season's data is now in data-{cached}/. Your FPL team id is new too (python fpl.py --team ID)")
+    save_core(boot, fixtures)
+    return boot, fixtures
+
+
+def save_core(boot, fixtures):
     json.dump(boot, open(os.path.join(DATA, "bootstrap.json"), "w", encoding="utf-8"))
     json.dump(fixtures, open(os.path.join(DATA, "fixtures.json"), "w", encoding="utf-8"))
-    return boot, fixtures
 
 
 def load_core():

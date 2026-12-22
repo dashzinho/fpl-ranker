@@ -137,6 +137,32 @@ class MyTeam(unittest.TestCase):
         self.assertEqual(self.team({19: [1]}, chips=used, gw=19)["chips_left"], ["wildcard", "freehit"])   # a new set from GW20
 
 
+class NewSeason(unittest.TestCase):
+    """FPL reuses player and fixture ids every season, so last season's cache must not be read as this season's."""
+    def fetch(self, cached, fetched):
+        boot = lambda y: {"events": [{"deadline_time": f"{y}-08-15T10:00:00Z"}]}           # noqa: E731
+        old = fd.DATA, fd.PLAYERS, fd.get
+        with tempfile.TemporaryDirectory() as d:
+            fd.DATA, fd.PLAYERS = os.path.join(d, "data"), os.path.join(d, "data", "players")
+            fd.get = lambda path: boot(fetched) if "bootstrap" in path else []
+            os.makedirs(fd.PLAYERS)
+            open(os.path.join(fd.PLAYERS, "1.json"), "w").close()
+            if cached:
+                fd.save_core(boot(cached), [])
+            try:
+                fd.fetch_core(lambda *_: None)
+                return sorted(os.listdir(d)), os.listdir(fd.PLAYERS), fd.load_core()[0]["events"][0]["deadline_time"][:4]
+            finally:
+                fd.DATA, fd.PLAYERS, fd.get = old
+
+    def test_last_seasons_data_is_put_aside(self):
+        self.assertEqual(self.fetch(2026, 2027), (["data", "data-2026"], [], "2027"))
+
+    def test_the_same_season_and_a_first_run_keep_the_folder(self):
+        self.assertEqual(self.fetch(2026, 2026), (["data"], ["1.json"], "2026"))
+        self.assertEqual(self.fetch(None, 2026), (["data"], ["1.json"], "2026"))
+
+
 class Snapshot(unittest.TestCase):
     def test_conversion(self):
         raw = {"picks": [{"element": i, "position": i, "selling_price": 50, "purchase_price": 49, "multiplier": 1,
@@ -237,6 +263,10 @@ class BacktestMaths(unittest.TestCase):
 
     def test_mix_grid_is_complete(self):
         self.assertTrue(all(a + b + c == 100 for a, b, c in bt.MIX)); self.assertEqual(len(bt.MIX), 231)
+
+    def test_both_matches_of_a_double_gameweek_count(self):
+        rows = [{"round": 7, "total_points": 9}, {"round": 7, "total_points": 2}, {"round": 8, "total_points": 1}]
+        self.assertEqual(bt._points_by_gw({5: rows}), {5: {7: 11, 8: 1}})
 
     def test_cut_stats_use_only_given_rows(self):
         p = {}
