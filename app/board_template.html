@@ -546,7 +546,7 @@ function evalPlan(m, K, plan, ft, hz) {
 }
 function viewMine() {
   const m = D.mine;
-  if (!m) return `<div class="card empty">Add your FPL team ID to <b>prefs.local.json</b> (<code>{"fpl_team_id": 123456}</code>; it's the number in the URL on the Points page), then run <code>python fpl.py --force</code>.</div>`;
+  if (!m) return `<div class="card empty">To see your squad here, ${ADD_TEAM}</div>`;
   if (m.error) return `<div class="card empty">Couldn't load your team: ${esc(m.error)}</div>`;
   const CH = {bboost: 'Bench Boost', '3xc': 'Triple Captain', wildcard: 'Wildcard', freehit: 'Free Hit'};
   const K = m.picks.map(k => ({k, p: PL[k.id]})).filter(x => x.p).sort((a, b) => a.k.pos - b.k.pos);
@@ -983,6 +983,18 @@ function bestSingles(c, n) {
 }
 
 /* ---------- home (your feed) ---------- */
+const ADD_TEAM = 'run <code>python fpl.py --team ID</code> with your FPL team id: the number in the URL on the Points page.';
+function noTeamHome(deadline, card) {
+  const G0 = GW[0], gws = horizonGW(), sq = D.squads['5'];
+  const caps = [...D.players].sort((a, b) => xpG(b, G0) - xpG(a, G0)).slice(0, 6);
+  const runs = D.teams.map(t => { const fs = D.grid[t.id].filter(f => gws.includes(f[0])); return {t, fs, ease: fs.reduce((a, f) => a + f[8], 0) / fs.length}; })
+    .filter(r => r.fs.length).sort((a, b) => a.ease - b.ease).slice(0, 6);
+  return `<div class="homegrid">${deadline}
+    ${card(`Best captains, GW${G0}`, caps.map(p => `<div class="mvline"><span class="tm">${esc(TEAM[p.t].short)}</span><b>${esc(p.n)}</b> ${flags(p)}<span class="num" style="margin-left:auto">${f1(xpG(p, G0))} xPts</span></div>`).join(''))}
+    ${card(`Easiest fixtures, next ${gws.length} GW`, runs.map(r => `<div class="mvline"><b>${esc(r.t.name)}</b> <span class="muted">${r.fs.map(f => `${esc(TEAM[f[1]].short)} (${f[2] ? 'H' : 'A'})`).join(' · ')}</span></div>`).join(''))}
+    ${sq && !sq.error ? card(`Best squad for £${sq.cost}m, next ${sq.horizon} GW`, `<div class="cols2">${sq.xi.map(id => PL[id]).sort((a, b) => a.p - b.p).map(p => `<div class="mvline"><span class="tag">${POS[p.p]}</span><b>${esc(p.n)}</b> <span class="muted">${esc(TEAM[p.t].short)} · ${gbp(p.pr)}</span></div>`).join('')}</div>`, 'span2') : ''}
+    ${card('Your team', `<div class="note" style="margin:0">To see your own squad, captain and transfers here, ${ADD_TEAM}</div>`)}</div>`;
+}
 function viewHome() {
   const c = myCtx(), N = NEWS;
   const dl = D.meta.deadline ? new Date(D.meta.deadline) : null;
@@ -991,7 +1003,7 @@ function viewHome() {
     <div class="note" style="margin:2px 0 0">${dl ? dl.toLocaleString([], {weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : ''}</div>
     ${D.mine && D.mine.history && D.mine.history.length ? `<div class="note" style="margin:8px 0 0">Last gameweek: <b class="num">${D.mine.history[D.mine.history.length - 1].pts}</b> points (GW${D.mine.history[D.mine.history.length - 1].gw}) · season total <b class="num">${D.mine.history.reduce((a, g) => a + g.pts - (g.cost || 0), 0)}</b></div>` : ''}
     <div class="note" style="margin:6px 0 0">${D.mine && !D.mine.error ? (D.mine.source === 'public' ? 'Team: public data (estimates). Sync for exact numbers.' : 'Team data from ' + esc(D.mine.captured || '')) + (D.mine.stale ? ' · saved squad from ' + esc(D.mine.stale) + ' (refresh failed or offline)' : '') : 'No team loaded.'}</div>`);
-  if (!c) return `<div class="homegrid">${deadline}${card('Your team', '<div class="note" style="margin:0">Add your team id to prefs.local.json to see your squad here.</div>')}</div>`;
+  if (!c) return noTeamHome(deadline, card);
   const best = bestSingles(c, 1)[0];
   const upside = c.sugTotal - c.curTotal;
   const lineupLines = [];
@@ -1203,7 +1215,10 @@ function render() {
   $('#lah').classList.toggle('hide', !['home', 'my', 'rk', 'cmp', 'wt'].includes(S.tab)); $('#hsel').value = S.h;
   $('#v-wo').textContent = S.wo; $('#v-wp').textContent = S.wp; $('#v-wv').textContent = S.wv;
   $('#v-pr').textContent = gbp(+S.pr);
-  $('#view').innerHTML = {home: viewHome, rk: viewRankings, tm: viewTeams, cmp: viewCompare, wt: viewWatch, sq: viewSquad, my: viewMine, nw: viewNews, md: viewModel}[S.tab]();
+  const days = Math.floor((Date.now() - new Date(D.meta.built_at)) / 86400000);
+  const late = D.meta.deadline && new Date(D.meta.deadline) <= new Date()
+    ? `<div class="card section warnline" style="margin:0 0 14px">⚠ The GW${D.meta.gw_next} deadline has passed and this data is ${days < 1 ? 'from before it' : days === 1 ? '1 day old' : days + ' days old'}. Update before deciding anything.</div>` : '';
+  $('#view').innerHTML = late + {home: viewHome, rk: viewRankings, tm: viewTeams, cmp: viewCompare, wt: viewWatch, sq: viewSquad, my: viewMine, nw: viewNews, md: viewModel}[S.tab]();
   bind(); save();
 }
 function bind() {
@@ -1276,6 +1291,7 @@ init();
 </script>
 <style>
 #upd{position:fixed;right:18px;bottom:18px;z-index:99;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:13px/1.35 system-ui,sans-serif}
+#upd[hidden]{display:none}
 #upd .row{display:flex;gap:8px;align-items:center}
 #upd button{display:flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:11px 18px;font-weight:800;font-size:13px;cursor:pointer;
   background:var(--accent);color:var(--accent-ink,#fff);box-shadow:0 8px 24px rgba(0,0,0,.35)}

@@ -1,4 +1,8 @@
 #!/usr/bin/env python
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["numpy", "scipy"]
+# ///
 """FPL Rankings - one command.
 
     python fpl.py            first run: sets everything up and builds the rankings page.

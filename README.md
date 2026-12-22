@@ -27,7 +27,7 @@ I built this to answer two questions FPL's own tools don't: **which fixtures are
 - 🧮 **No AI needed.** The model is plain, deterministic Python (numpy + scipy). An optional Claude Code skill adds news-based suggestions, and it is opt-in.
 - 🎯 **Honest about uncertainty.** Near-ties are labelled as ties, the backtest shows its own noise, and nothing changes your settings unless you choose it (or turn on auto-pick).
 
-**Requirements:** Python 3 (developed and tested on 3.14, Windows 11; macOS and Linux should work via `python fpl.py`, but are untested). The first run installs `numpy` and `scipy` for you. No API key.
+**Requirements:** Python 3.10 or newer on Windows, macOS or Linux (the tests run on all three). The first run installs `numpy` and `scipy` for you. If your system does not let pip install packages, as on many Macs and Linux distributions, use [uv](https://docs.astral.sh/uv/): `uv run fpl.py --open` fetches everything into its own environment. No API key.
 
 ## Contents
 
@@ -45,7 +45,7 @@ I built this to answer two questions FPL's own tools don't: **which fixtures are
 ## 🚀 Quick start
 
 ```
-python fpl.py --open
+python fpl.py --open               # add --team ID to load your own squad
 ```
 
 First run sets itself up (creates `data/` and `output/`, installs `numpy` and `scipy`, writes a default `prefs.json`) and builds `output/fpl_rankings.html`. Later runs are update mode:
@@ -189,7 +189,7 @@ When a gameweek has fully finished (all matches done, FPL's `finished` flag), th
 | `perf_min_minutes` | minutes before a player's season performance is trusted over the average |
 | `auto_pick` | `true` (default) / `false`: adopt the best backtested set after each finished gameweek |
 
-Private settings (your team id, and whatever the Model tab or auto-pick saves) live in `prefs.local.json` (git-ignored); `prefs.json` stays shareable.
+Private settings (your team id, saved by `--team`, and whatever the Model tab or auto-pick saves) live in `prefs.local.json` (git-ignored); `prefs.json` stays shareable.
 
 </details>
 
