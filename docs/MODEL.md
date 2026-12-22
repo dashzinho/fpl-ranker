@@ -70,6 +70,15 @@ This replaces FPL's official fixture difficulty rating (FDR), a coarse number th
 
 Per player and fixture: appearance points, goals and assists (xG and xA blended with actual output and shrunk toward the position average), clean sheets, goals conceded, saves, bonus, defensive contribution and cards, scaled by the fixture model and a minutes/availability model (injury and suspension flags, yellow-card ban risk). Summing over the look-ahead window gives the projected points.
 
+**Absent players.** When FPL's news names a return date ("Expected back 03 Jan", "Suspended until 27 Dec") a player projects nothing before it, 65% of his usual minutes in his first match back from injury (all of them after a suspension) and his usual minutes from then on. Checked on 115 weekly snapshots of the FPL player list from 2022-23 to 2025-26 (in the archive's git history), players with 300+ minutes:
+
+| Share of usual minutes really played | Before the date | 1st match from the date | 2nd | 3rd |
+|---|---|---|---|---|
+| Injured, date published | 3 to 15% | 64% ± 5 | 90% ± 6 | 105% ± 6 |
+| Suspended | (within the row above) | 96% ± 4 | 99% ± 4 | 100% ± 4 |
+
+Compared with ignoring the date, the error on projected minutes falls from 20.0 to 16.0 per match for the injured (12,501 player-matches) and from 30.3 to 22.1 for the suspended (2,554). With an "Unknown return date" the model gives 0, 0, 50, 50 and then 85% over the coming gameweeks; the same snapshots gave 9, 27, 45, 63, 75, 79, 90 and 97%, so that rule stays.
+
 ### 4. The Score (`outlook` / `perf` / `value`)
 
 The Score ranks players within each position as a weighted blend of three percentiles:

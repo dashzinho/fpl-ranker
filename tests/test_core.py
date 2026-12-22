@@ -34,6 +34,39 @@ class BanProbs(unittest.TestCase):
         self.assertEqual(risk, 0.0)
 
 
+class ReturnDates(unittest.TestCase):
+    """One player, one match a week from 20 December (GW11 to GW14), projected with the given FPL news."""
+    def xp(self, status, chance, news):
+        teams = [{"id": i, "strength_overall_home": 3, "strength_overall_away": 3} for i in (1, 2)]
+        sc = {k: {p: 1 for p in ("GKP", "DEF", "MID", "FWD")} for k in ("goals_scored", "clean_sheets", "goals_conceded", "defensive_contribution")}
+        player = {"id": 5, "element_type": 3, "team": 1, "status": status, "chance_of_playing_next_round": chance, "news": news, "minutes": 900,
+                  "web_name": "A", "first_name": "A", "second_name": "B", "now_cost": 50, "selected_by_percent": "1", "form": "1", "total_points": 40,
+                  "bonus": 0, "ep_next": "1"}
+        boot = {"teams": teams, "elements": [player], "game_config": {"scoring": {**sc, "short_play": 1, "long_play": 2, "assists": 3, "saves": 1, "bonus": 1}},
+                "events": [{"id": i, "is_current": i == 10, "is_next": i == 11, "deadline_time": "2026-08-15T10:00:00Z"} for i in range(1, 15)]}
+        fixtures = [{"id": i, "event": 11 + i, "finished": False, "team_h": 1, "team_a": 2, "kickoff_time": k}
+                    for i, k in enumerate(("2026-12-20T15:00:00Z", "2026-12-27T15:00:00Z", "2027-01-03T15:00:00Z", "2027-01-10T15:00:00Z"))]
+        row = {"minutes": 90, "expected_goals": "0.2", "goals_scored": 0, "expected_assists": "0.1", "assists": 0, "bonus": 0, "saves": 0, "yellow_cards": 0, "total_points": 4}
+        model = {"lam": lambda t, o, home: 1.3, "mu": 1.3}
+        players, _, _ = fm.project(boot, fixtures, {5: [row] * 10}, model, {}, horizon_gws=4)
+        return [f[3] for f in players[0]["fx"]]
+
+    def test_no_points_before_the_published_return_and_a_careful_first_match(self):
+        fit = self.xp("a", None, "")[0]
+        out = self.xp("i", 0, "Knee injury - Expected back 03 Jan")
+        self.assertEqual(out[:2], [0, 0])
+        self.assertAlmostEqual(out[2], 0.65 * fit, delta=0.1)
+        self.assertEqual(out[3], fit)
+
+    def test_a_suspended_player_is_back_in_full(self):
+        fit = self.xp("a", None, "")[0]
+        self.assertEqual(self.xp("s", 0, "Suspended until 27 Dec"), [0, fit, fit, fit])
+
+    def test_without_a_date_the_chance_grows_with_the_weeks(self):
+        out = self.xp("i", 0, "Knee injury - Unknown return date")
+        self.assertEqual(out[:2], [0, 0]); self.assertGreater(out[2], 0)
+
+
 class FreeTransfers(unittest.TestCase):
     def hist(self, rows):
         return [{"event": g, "event_transfers": n, "event_transfers_cost": c} for g, n, c in rows]

@@ -7,7 +7,7 @@
    position average), bonus, clean sheets, goals conceded, saves, defensive contributions, cards and
    a minutes/availability model. Fixture effects come from (1).
 """
-import math
+import math, re
 import numpy as np
 from scipy.optimize import minimize, milp, LinearConstraint, Bounds
 
@@ -15,6 +15,8 @@ POS_SHORT = {1: "GKP", 2: "DEF", 3: "MID", 4: "FWD"}
 DC_THR = {2: 10, 3: 12, 4: 12}       # defensive-contribution thresholds (CBIT / CBIRT)
 # Premier League yellow-card suspensions: (yellow cards, reached by this league match -> ban length in matches)
 YC_RULES = ((5, 19, 1), (10, 32, 2))
+RETURN_RE = re.compile(r"(Expected back|Suspended until) (\d{1,2}) ([A-Z][a-z]{2})")
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 
 # ------------------------------------------------------------------ teams
@@ -138,6 +140,17 @@ def avail_factor(e, k):
     return f + (1 - f) * min(1.0, k / 3.0)
 
 
+def return_date(news, season):
+    """(ISO date, availability in the first match from that date) when FPL's news names a return date, else None.
+    In four past seasons injured players got 64% of their usual minutes in the first match and all of them from the
+    second, suspended players all of them at once (docs/MODEL.md)."""
+    m = RETURN_RE.search(news or "")
+    if not m or m[3] not in MONTHS:
+        return None
+    month = MONTHS.index(m[3]) + 1
+    return f"{season + (month < 7)}-{month:02d}-{int(m[2]):02d}", 0.65 if m[1] == "Expected back" else 1.0
+
+
 def ban_probs(y, yc90, mm, seq):
     """Chance of serving a yellow-card ban in each upcoming match of `seq` [(gw, fixture, availability), ...].
     A player on y yellows who picks up enough more before the cut-off match misses the following match(es).
@@ -233,8 +246,8 @@ def project(boot, fixtures, hist, model, prefs, horizon_gws=8):
     for f in fixtures:
         if f["finished"] or not f["event"] or f["event"] not in gws:
             continue
-        up[f["team_h"]].append({"gw": f["event"], "opp": f["team_a"], "home": True, "fid": f["id"]})
-        up[f["team_a"]].append({"gw": f["event"], "opp": f["team_h"], "home": False, "fid": f["id"]})
+        up[f["team_h"]].append({"gw": f["event"], "opp": f["team_a"], "home": True, "fid": f["id"], "ko": f["kickoff_time"] or ""})
+        up[f["team_a"]].append({"gw": f["event"], "opp": f["team_h"], "home": False, "fid": f["id"], "ko": f["kickoff_time"] or ""})
     lam = model["lam"]
     for t, lst in up.items():
         for x in lst:
@@ -269,6 +282,7 @@ def project(boot, fixtures, hist, model, prefs, horizon_gws=8):
             x["dA"], x["dD"], x["dO"] = a, d, o
 
     pri = position_priors(boot, hist)
+    season = int(boot["events"][0]["deadline_time"][:4])
     players = []
     for e in boot["elements"]:
         rows = hist.get(e["id"])
@@ -282,9 +296,15 @@ def project(boot, fixtures, hist, model, prefs, horizon_gws=8):
         gc_pts = sc["goals_conceded"][POS_SHORT[pt]]
         dc_pts = sc["defensive_contribution"][POS_SHORT[pt]]
         seq = []
+        back = return_date(e["news"], season)
         for k_gw, gw in enumerate(gws):
-            av = avail_factor(e, k_gw)
             for x in [x for x in up[t] if x["gw"] == gw]:
+                if not back:
+                    av = avail_factor(e, k_gw)
+                elif x["ko"][:10] < back[0]:
+                    av = 0.0
+                else:
+                    av = 1.0 if any(s[2] for s in seq) else back[1]
                 seq.append((gw, x, av))
         ban, ban_risk = ban_probs(e.get("yellow_cards", 0), pr["yc"], pr["mm"], seq)
         fx = []
