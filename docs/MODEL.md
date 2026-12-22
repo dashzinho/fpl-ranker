@@ -42,10 +42,10 @@ The fit minimises a weighted Poisson loss. Four settings control it:
 
 | Setting | Default | What it does |
 |---|---|---|
-| `xg_weight` | 0.65 | What each match is scored on. A team's fit target in a match is `xg_weight x its xG + (1 - xg_weight) x its actual goals`. xG is less lucky than goals, so a mostly-xG target is steadier. `1.0` = xG only, `0.0` = goals only. Team xG is the sum of its players' xG. |
-| `half_life_gw` | 12 | Recency. A match's weight halves every `half_life_gw` gameweeks, so last week counts more than GW1. `4` is very reactive, `100` makes every match count about the same. |
-| `prior_strength` | 5.0 | How hard ratings are pulled toward FPL's own strength ratings (a ridge penalty of `0.7 x prior_strength`). Early in the season there are few matches, so the prior dominates; as results accumulate, the evidence outweighs it. Higher = trusts FPL's ratings for longer. |
-| `prior_scale` | 0.10 | How large the prior ratings are. FPL's overall strength (1-5, averaged over home and away) becomes a prior of `prior_scale` per strength point around 3.2 (attack up and defence down for strong teams). |
+| `xg_weight` | 1.0 | What each match is scored on. A team's fit target in a match is `xg_weight x its xG + (1 - xg_weight) x its actual goals`. xG is less lucky than goals, so an xG target is steadier. `1.0` = xG only, `0.0` = goals only. Team xG is the sum of its players' xG. |
+| `half_life_gw` | 24 | Recency. A match's weight halves every `half_life_gw` gameweeks, so last week counts more than GW1. `4` is very reactive, `100` makes every match count about the same. |
+| `prior_strength` | 20.0 | How hard ratings are pulled toward FPL's own strength ratings (a ridge penalty of `0.7 x prior_strength`). Early in the season there are few matches, so the prior dominates; as results accumulate, the evidence outweighs it. Higher = trusts FPL's ratings for longer. |
+| `prior_scale` | 0.20 | How large the prior ratings are. FPL's overall strength (1-5, averaged over home and away) becomes a prior of `prior_scale` per strength point around 3.2 (attack up and defence down for strong teams). |
 
 Home advantage is fitted too, shrunk toward 0.2 in log terms (about x1.2 goals), and the ratings are centred so they stay comparable. The "vs FPL prior" column on the Fixtures tab shows how far each team has moved from its starting rating.
 
@@ -64,7 +64,7 @@ The 1-5 colour is a **quantile bucket across all upcoming fixtures**, not a fixe
 This replaces FPL's official fixture difficulty rating (FDR), a coarse number that does not move with form. The backtest scores the model against the official rating on the same results.
 
 > [!NOTE]
-> On this season's ten gameweeks the model's lead over the official FDR depends on the settings: clear for the auto-picked team model (+0.49 vs +0.35 on goal difference, ahead in 9 of 10 gameweeks), small for the default (+0.42 vs +0.35). Over **112 gameweeks of the last three seasons** it is clear even for the default: ease ranks fixtures by the real goal difference at **+0.47 vs +0.35**, a gap of **+0.12 ± 0.02**, ahead in 79 of 112 gameweeks. Details and caveats in [More data: past seasons](#more-data-past-seasons).
+> With the default settings, over GW1 to GW16 of this season the model's ease ranks fixtures by the real goal difference at **+0.50**, against **+0.31** for FPL's official difficulty, ahead in 15 of 16 gameweeks. Over **150 gameweeks of the last four seasons** it is **+0.46 vs +0.35**, a gap of **+0.11 ± 0.015**, ahead in 113 of 150. Details and caveats in [More data: past seasons](#more-data-past-seasons).
 
 ### 3. Expected points
 
@@ -109,7 +109,7 @@ A set is seven numbers: the four team-model settings plus the three Score weight
 - **Team model:** 144 sets, every combination of `xg_weight` 0 / 0.65 / 1.0, `half_life_gw` 4 / 12 / 24 / 100, `prior_strength` 1 / 5 / 10 / 20 and `prior_scale` 0.05 / 0.10 / 0.20 (3 × 4 × 4 × 3).
 - **Score mix:** outlook / perf / value in steps of 5 summing to 100 (231 mixes).
 
-**144** team-model sets × **231** Score mixes = **33,264 sets**, each backtested in about 40 seconds, once per finished gameweek.
+**144** team-model sets × **231** Score mixes = **33,264 sets**, all backtested in a minute or two, once per finished gameweek.
 
 > [!NOTE]
 > **Where the variation comes from.** In the Points measure **87% of the variation comes from the Score mix and only 7% from the team model**, and the default and the auto-picked team model produce almost the same player rankings (rank correlation 0.999; 8 of the top 8 defenders, 7 of 8 midfielders, 5 of 5 forwards and 3 of 3 goalkeepers identical). The team model mainly changes the fixture colours, not who is picked, so most of its 144 sets are statistically tied.
@@ -186,43 +186,52 @@ When a gameweek has fully finished (all matches done, FPL's `finished` flag), th
 
 ### Would auto-pick have helped? (walk-forward)
 
-The fair test: for each test gameweek, choose using **only earlier gameweeks**, then score on that gameweek and compare with simply keeping the default. On this season's data (test gameweeks GW6 to GW10):
+The fair test: for each test gameweek, choose using **only earlier gameweeks**, then score on that gameweek and compare with simply keeping the default. On this season's data (test gameweeks GW6 to GW16):
 
 | Team model, scored on the next gameweek | Auto-pick minus default |
 |---|---|
-| Goal difference | +0.104 ± 0.106 (better in 3 of 5) |
-| xG difference | +0.093 ± 0.066 (3 of 5) |
-| Goals likelihood | +0.009 ± 0.010 (4 of 5) |
-| Points (default Score mix) | +0.30 ± 0.23 (3 of 5) |
+| Goal difference | −0.006 ± 0.012 (better in 2 of 11) |
+| xG difference | −0.018 ± 0.007 (0 of 11) |
+| Goals likelihood | +0.001 ± 0.003 (8 of 11) |
+| Points (default Score mix) | −0.07 ± 0.14 (4 of 11) |
 
-Picking the **Score mix** the same way did no better than keeping 60 / 25 / 15 (−0.007 ± 0.16 points) and swung between very different mixes, choosing a value weight of 0 in four of five weeks. That is why auto-pick leaves the mix to you.
+Picking the **Score mix** the same way did no better than keeping 60 / 25 / 15 (+0.07 ± 0.30 points) and chose a value weight of 0 in ten of eleven weeks. That is why auto-pick leaves the mix to you.
 
 > [!NOTE]
-> Five test gameweeks is very little: only large effects are visible, and none of these differences is larger than about 1.4 times its noise. The direction is encouraging (it is ahead on all four measures on average, and the picks settled on xG only with `prior_strength` 20 and `prior_scale` 0.20 from GW9) but it is not proof. An earlier run with a shorter list of team-model sets gave a similar picture on the fixture measures (xG difference +0.10 ± 0.06) and no clear difference on Points in either direction (−0.07 ± 0.12 there, +0.30 ± 0.23 here), so the conclusion does not hinge on the list.
+> Auto-pick changed its mind 7 times in these eleven gameweeks and ended no better than the default, which was chosen on four past seasons and never saw this one. One season says too little to beat four. Against the default shipped before December 2026 (`xg_weight` 0.65, `half_life_gw` 12, `prior_strength` 5, `prior_scale` 0.10) auto-pick did look better, because it moved toward the settings that are now the default.
 
 ### Clean-sheet calibration
 
 Is the model's clean-sheet chance honest? For every finished fixture, P(clean sheet) = `exp(-opponent's expected goals)` under the model fitted on earlier matches, against whether the team really kept one:
 
-| Predicted | 13% | 18% | 22% | 26% | 34% |
+| Predicted | 13% | 18% | 23% | 27% | 34% |
 |---|---|---|---|---|---|
-| **Actual** | 8% | 19% | 36% | 36% | 42% |
+| **Actual** | 8% | 28% | 25% | 37% | 35% |
 
-Over 180 team-fixtures the model predicts 23% clean sheets and 28% happened; the Brier score is 0.1955 against 0.2031 for always guessing the average, so it has some skill. The gap is about 1.7 times what 180 fixtures can show by chance, so it does **not** yet justify changing the goals model (for example with a Dixon-Coles correction). Re-check as more gameweeks are played.
+Over 300 team-fixtures the model predicts 23% clean sheets and 27% happened; the Brier score is 0.1888 against 0.1956 for always guessing the average, so it has some skill. The gap is about 1.4 times what 300 fixtures can show by chance, so it does **not** justify changing the goals model (for example with a Dixon-Coles correction).
 
 ## More data: past seasons
 
-This season only has ten gameweeks, so `tools/multi_season.py` re-scores the same 144 team-model sets on three past seasons (2022-23, 2023-24, 2024-25: 112 gameweeks) from the public archive [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League). Only the three team-model measures can be compared: past seasons have no `defensive_contribution` points (introduced in 2025-26), and seasons before 2022-23 have no xG.
+One season is too little to tell settings apart, so `tools/multi_season.py` re-scores the same 144 team-model sets on four past seasons (2022-23 to 2025-26: 150 gameweeks) from the public archive [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League). Only the three team-model measures can be compared: seasons before 2025-26 have no `defensive_contribution` points, and seasons before 2022-23 have no xG.
 
 ```
 python tools/multi_season.py        # downloads about 5 MB per season into data/history/ (git-ignored)
 ```
 
-| | Result over 112 gameweeks |
+| | Result over 150 gameweeks |
 |---|---|
-| **Model vs FPL's official difficulty** | rank correlation of ease with goal difference: model **+0.47** (default) vs official **+0.35**, a gap of **+0.12 ± 0.02**, ahead in 79 of 112 gameweeks. Against xG difference: **+0.50** vs **+0.36**, gap **+0.14 ± 0.015**, ahead in 83 of 112. |
-| **Do the settings matter?** | Little. On xG difference 66 of 144 sets are tied with the best (the default is 21st, 0.004 behind, inside the noise). On goal difference 10 of 144 are tied with the best; the default ranks 45th, 0.025 behind (about 3 times the noise). |
-| **Is the ordering stable season to season?** | For goals likelihood, yes: rank correlations between seasons of +0.75 to +0.92. For goal difference, partly (+0.32 to +0.74). For xG difference, no (−0.35 to +0.71): that ordering is mostly noise. |
-| **Which direction wins consistently?** | On goals likelihood the best sets all use xG only with a strong pull toward FPL's ratings (`prior_strength` 10 to 20, `prior_scale` 0.20). The default's likelihood is −1.509 against −1.500 for the best (rank 37 of 144): a small gap (0.6%) but about 3.5 times the noise. This season's auto-pick, `xg_weight` 1.0 / `half_life_gw` 4 / `prior_strength` 20 / `prior_scale` 0.2, is the second best of all 144 on past-season goal difference. |
+| **Model vs FPL's official difficulty** | rank correlation of ease with goal difference: model **+0.46** (default) vs official **+0.35**, a gap of **+0.11 ± 0.015**, ahead in 113 of 150 gameweeks. Against xG difference: **+0.50** vs **+0.36**, gap **+0.14 ± 0.014**, ahead in 112 of 150. |
+| **Do the settings matter?** | Little. 52 of 144 sets are tied with the best on xG difference, 18 on goal difference and 16 on goals likelihood. |
+| **Is the ordering stable season to season?** | For goals likelihood, yes: rank correlations between seasons of +0.75 to +0.92. For goal difference, partly (+0.32 to +0.88). For xG difference, not always (−0.35 to +0.76). |
+| **Which direction wins consistently?** | xG only with a strong pull toward FPL's ratings (`prior_strength` 10 to 20, `prior_scale` 0.20). |
+
+**How the default was chosen.** `xg_weight` 1.0, `half_life_gw` 24, `prior_strength` 20, `prior_scale` 0.20 has the best mean rank over the four seasons: 6th on goal difference, 2nd on xG difference and 2nd on goals likelihood, tied with the best on all three. Compared with the default shipped before December 2026 (0.65 / 12 / 5 / 0.10):
+
+| | Goal difference | xG difference | Goals likelihood |
+|---|---|---|---|
+| Choosing this way on three seasons, scored on the fourth (150 gameweeks) | +0.009 ± 0.007 | −0.001 ± 0.007 | +0.009 ± 0.002 |
+| The new default on this season (GW1 to GW15, not used to choose it) | +0.088 ± 0.036 | +0.067 ± 0.022 | +0.013 ± 0.007 |
+
+The Points measure did not separate them (+0.18 ± 0.19 per top pick over 3 gameweeks).
 
 Caveats: the archive stores each fixture's **final** difficulty rating (FPL publishes only the current one; this app now records it as it changes in `data/fdr_history.json`, so future comparisons use what was shown at the time); the official rating is deliberately coarse (2 to 5) and ties cost it some rank correlation, so read this as "clearly better at ranking fixtures", not as a precise margin; and only the team-model measures carry over, not Points.

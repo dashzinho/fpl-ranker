@@ -310,8 +310,18 @@ class Forecasts(unittest.TestCase):
 
 
 class WeightSets(unittest.TestCase):
+    def test_the_shipped_default_is_the_same_everywhere(self):
+        import autopick as ap
+        sys.path.insert(0, ROOT)
+        import fpl
+        self.assertEqual(ap.TEAM_DEFAULT, fm.TEAM_DEFAULT)
+        self.assertEqual({k: fpl.DEFAULT_PREFS[k] for k in bt.TM_KEYS}, fm.TEAM_DEFAULT)
+        shipped = json.load(open(os.path.join(ROOT, "prefs.json"), encoding="utf-8"))
+        self.assertEqual({k: shipped.get(k, v) for k, v in fm.TEAM_DEFAULT.items()}, fm.TEAM_DEFAULT)
+        self.assertEqual(bt.PRESETS[0][1][:4], tuple(fm.TEAM_DEFAULT.values()))
+
     def test_team_sets_contain_the_default_and_presets(self):
-        self.assertIn(tuple(bt.TM_DEFAULT[k] for k in bt.TM_KEYS), bt.TM_SETS)
+        self.assertIn(tuple(fm.TEAM_DEFAULT[k] for k in bt.TM_KEYS), bt.TM_SETS)
         self.assertEqual(len(set(bt.TM_SETS)), len(bt.TM_SETS))
         for nm, x, _ in bt.PRESETS:
             self.assertIn(tuple(x[:4]), bt.TM_SETS, nm)
@@ -391,7 +401,7 @@ class WeightSets(unittest.TestCase):
 
 
 class AutoPick(unittest.TestCase):
-    META = {"finished": 10, "best_team": [1.0, 24, 20, 0.2]}
+    META = {"finished": 10, "best_team": [0.65, 24, 20, 0.2]}
 
     def test_picks_once_per_gameweek_changes_only_the_team_model_and_can_revert(self):
         import autopick as ap
@@ -416,7 +426,7 @@ class AutoPick(unittest.TestCase):
                 ap.pick_now(d)
                 self.assertTrue(ap.apply(d, p3, m3, lambda *_: None))                        # manual button works even when off
                 self.assertFalse(ap.apply(d, p3, m3, lambda *_: None))                       # and only once
-                st = ap.status({"auto_pick": True})
+                st = ap.status(p3)
                 self.assertEqual(len(st["history"]), 3)
                 self.assertTrue(st["can_revert"])
                 back = ap.revert(d)                                                          # undo the latest change

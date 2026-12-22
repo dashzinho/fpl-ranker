@@ -3,8 +3,8 @@
 What it changes: the four team-model settings (xg_weight, half_life_gw, prior_strength, prior_scale) and nothing else.
 Your Score weights (outlook / perf / value) are never changed automatically: the Points measure scores the top picks
 with no budget, so it always rewards ignoring price, and a walk-forward test (pick on earlier gameweeks, score on the
-next) showed picking the mix did no better than keeping 60/25/15. The team model is different: it improved the
-fixture-ranking measures out of sample and did not hurt Points.
+next) showed picking the mix did no better than keeping 60/25/15. The team model is safer to pick but gains little: over
+GW6-GW16 of 2026-27 it did no better than the shipped default (docs/MODEL.md).
 
 "Best" = highest mean percentile of the four measures among the team-model sets, with Points averaged over every Score
 mix so the answer does not depend on your weights (computed in backtest.py as meta["best_team"]).
@@ -20,7 +20,7 @@ from paths import DATA
 
 FILE = os.path.join(DATA, "auto_pick.json")
 TEAM_KEYS = ("xg_weight", "half_life_gw", "prior_strength", "prior_scale")
-TEAM_DEFAULT = {"xg_weight": 0.65, "half_life_gw": 12, "prior_strength": 5.0, "prior_scale": 0.10}
+TEAM_DEFAULT = {"xg_weight": 1.0, "half_life_gw": 24, "prior_strength": 20.0, "prior_scale": 0.20}
 HISTORY_MAX = 20
 
 

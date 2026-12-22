@@ -38,7 +38,7 @@ DEPS = {"numpy": "numpy", "scipy": "scipy"}
 DEFAULT_PREFS = {
     "default_horizon": 5, "horizon_max": 8, "weights": {"outlook": 60, "perf": 25, "value": 15},
     "budget": 100.0, "fpl_team_id": None, "min_refresh_minutes": 30, "news": True, "news_ttl_minutes": 15,
-    "prior_strength": 5.0, "prior_scale": 0.10, "half_life_gw": 12, "perf_min_minutes": 270, "xg_weight": 0.65,
+    "prior_strength": 20.0, "prior_scale": 0.20, "half_life_gw": 24, "perf_min_minutes": 270, "xg_weight": 1.0,
     "auto_pick": True,
 }
 

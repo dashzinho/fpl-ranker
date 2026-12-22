@@ -154,21 +154,20 @@ TM_GRID = {"xg_weight": [0.0, 0.65, 1.0], "half_life_gw": [4, 12, 24, 100],
            "prior_strength": [1, 5, 10, 20], "prior_scale": [0.05, 0.10, 0.20]}
 TM_SETS = list(itertools.product(*TM_GRID.values()))
 WF_START = 6                                          # first gameweek of the walk-forward test (needs a few gameweeks of history)
-TM_DEFAULT = {"xg_weight": 0.65, "half_life_gw": 12, "prior_strength": 5.0, "prior_scale": 0.10}
 W_DEFAULT = (60, 25, 15)
 SET_KEYS = TM_KEYS + ("wo", "wp", "wv")
 MEAS = ("pts", "gd", "xgd", "ll")
 VIEWS = ("ov",) + MEAS
 PRESETS = [
-    ("Default", (0.65, 12, 5, 0.10, 60, 25, 15), "The settings the page shipped with: 65% xG / 35% goals, half-life 12, a moderate pull toward FPL's ratings, Score mix 60/25/15."),
+    ("Default", (1.0, 24, 20, 0.20, 60, 25, 15), "The settings the app ships with, the best of four past seasons: xG only, half-life 24, a strong pull toward FPL's ratings, Score mix 60/25/15."),
     ("Trust FPL ratings", (0.65, 12, 20, 0.20, 60, 25, 15), "Stays close to FPL's own strength ratings and moves slowly as results come in."),
     ("Results first", (0.65, 12, 1, 0.10, 60, 25, 15), "Almost ignores FPL's ratings once a few matches are played."),
     ("Recent form", (0.65, 4, 5, 0.10, 60, 25, 15), "The last few gameweeks count far more than earlier ones (half-life 4)."),
     ("Season-long", (0.65, 100, 5, 0.10, 60, 25, 15), "Every match counts about the same all season."),
     ("xG only", (1.0, 12, 5, 0.10, 60, 25, 15), "Fits expected goals only, ignoring finishing luck."),
     ("Goals only", (0.0, 12, 5, 0.10, 60, 25, 15), "Fits actual goals only."),
-    ("Outlook only", (0.65, 12, 5, 0.10, 100, 0, 0), "Default team model; the Score is purely projected points."),
-    ("Value tilt", (0.65, 12, 5, 0.10, 30, 25, 45), "Default team model; the Score leans toward points per pound."),
+    ("Outlook only", (1.0, 24, 20, 0.20, 100, 0, 0), "Default team model; the Score is purely projected points."),
+    ("Value tilt", (1.0, 24, 20, 0.20, 30, 25, 45), "Default team model; the Score leans toward points per pound."),
 ]
 
 
@@ -358,7 +357,7 @@ def _walkforward(T, P, gws, pgws):
     compared with just keeping the default set. mix: the best Score mix (by Points, default team model), compared with
     keeping 60/25/15. 'oracle' is the best in hindsight on g, i.e. the ceiling no rule can reach."""
     nS, nM, nP = P.shape
-    s0 = TM_SETS.index(tuple(TM_DEFAULT[k] for k in TM_KEYS)); m0 = MIX.index(W_DEFAULT)
+    s0 = TM_SETS.index(tuple(fm.TEAM_DEFAULT[k] for k in TM_KEYS)); m0 = MIX.index(W_DEFAULT)
     tests = [g for g in gws if g >= WF_START]
     if not tests:
         return None
@@ -420,7 +419,7 @@ def _find(meta, x):
 
 def current_set(prefs):
     w = prefs.get("weights") or {"outlook": W_DEFAULT[0], "perf": W_DEFAULT[1], "value": W_DEFAULT[2]}
-    return [float(prefs.get(k, TM_DEFAULT[k])) for k in TM_KEYS] + [w["outlook"], w["perf"], w["value"]]
+    return [float(prefs.get(k, fm.TEAM_DEFAULT[k])) for k in TM_KEYS] + [w["outlook"], w["perf"], w["value"]]
 
 
 def sets_for_page(meta, prefs, topn=8):

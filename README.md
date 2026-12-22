@@ -55,7 +55,7 @@ First run sets itself up (creates `data/` and `output/`, installs `numpy` and `s
 | Last check was less than `min_refresh_minutes` ago | no network at all |
 | Nothing changed (results, prices, injury news) | fetches ~2 MB, prints "Up to date", rebuilds nothing |
 | Something changed | re-fetches only the players whose minutes/points changed, rebuilds |
-| A gameweek has just finished (all matches done) | also re-runs the weight-set backtest (about 40 s, once) and, if auto-pick is on, adopts the best team-model set |
+| A gameweek has just finished (all matches done) | also re-runs the weight-set backtest (a minute or two, once) and, if auto-pick is on, adopts the best team-model set |
 | A new season has started | last season's `data/` is renamed to `data-<year>/` and the app starts clean (your FPL team id changes too) |
 
 **Flags:** `--force` (rebuild anyway) · `--offline` (cached data only) · `--open` (open the page) · `--serve` (local server with the Update button) · `--backtest` (print the backtest report) · `--team ID` (set your FPL team: the number in the URL on the Points page)
@@ -106,10 +106,10 @@ flowchart LR
 
    | Setting | Default | In one line |
    |---|---|---|
-   | `xg_weight` | 0.65 | share of xG (vs actual goals) in what each match is scored on |
-   | `half_life_gw` | 12 | a match's weight halves every this many gameweeks |
-   | `prior_strength` | 5.0 | how long ratings stay pulled toward FPL's own strength ratings |
-   | `prior_scale` | 0.10 | how large those prior ratings are |
+   | `xg_weight` | 1.0 | share of xG (vs actual goals) in what each match is scored on |
+   | `half_life_gw` | 24 | a match's weight halves every this many gameweeks |
+   | `prior_strength` | 20.0 | how long ratings stay pulled toward FPL's own strength ratings |
+   | `prior_scale` | 0.20 | how large those prior ratings are |
 
 2. **Fixture difficulty.** Each upcoming fixture gets expected goals for and against. The 1-5 colour is a quantile bucket across all fixtures (green = easiest fifth), available as *attack*, *defence* or *overall*. It replaces FPL's own, form-blind difficulty rating.
    <div align="center">
@@ -122,7 +122,7 @@ flowchart LR
 4. **The Score.** A weighted blend of three within-position percentiles: **outlook** (projected points), **perf** (season performance) and **value** (points per £). Default weights **60 / 25 / 15**.
 
 > [!NOTE]
-> On this season's ten gameweeks the lead over FPL's official difficulty depends on the settings: clear for the auto-picked team model (+0.49 vs +0.35 on goal difference, ahead in 9 of 10 gameweeks), small for the default (+0.42). Over **112 gameweeks of the last three seasons** it is clear even for the default: **+0.47 vs +0.35** (gap **+0.12 ± 0.02**, ahead in 79 of 112 gameweeks). See [More data: past seasons](docs/MODEL.md#more-data-past-seasons).
+> With the default settings, over GW1 to GW16 of this season the model's ease ranks fixtures by the real goal difference at **+0.50**, against **+0.31** for FPL's official difficulty, ahead in 15 of 16 gameweeks. Over **150 gameweeks of the last four seasons** it is **+0.46 vs +0.35**, a gap of **+0.11 ± 0.015**, ahead in 113 of 150. See [More data: past seasons](docs/MODEL.md#more-data-past-seasons).
 
 📖 **Formulas, every setting and the reasoning: [docs/MODEL.md](docs/MODEL.md).**
 
@@ -138,7 +138,7 @@ flowchart LR
 
 The question it answers: ***which settings would have worked best so far?*** It re-runs the pipeline for every finished gameweek **using only data from before that gameweek**, then scores it on what actually happened. Nothing from the future leaks in.
 
-- **A set is seven numbers:** the four team-model settings plus the three Score weights. 144 team-model sets × 231 Score mixes = **33,264 sets**, each backtested (about 40 seconds, once per finished gameweek).
+- **A set is seven numbers:** the four team-model settings plus the three Score weights. 144 team-model sets × 231 Score mixes = **33,264 sets**, each backtested (a minute or two, once per finished gameweek).
 - **Four measures:**
 
   | Measure | What it checks |
@@ -169,7 +169,7 @@ When a gameweek has fully finished (all matches done, FPL's `finished` flag), th
 | **Revert last pick** | Puts back the values the last pick replaced and turns auto-pick off. Every pick is logged. |
 
 > [!NOTE]
-> **Did it help?** Tested by choosing on earlier gameweeks only and scoring on the next one (GW6 to GW10): auto-pick was ahead on all four measures on average (xG difference +0.09 ± 0.07, Points +0.30 ± 0.23) but none of the gaps is clearly bigger than the noise. Five test gameweeks is very little, so it is encouraging, not proof. See [the walk-forward test](docs/MODEL.md#would-auto-pick-have-helped-walk-forward).
+> **Did it help?** Tested by choosing on earlier gameweeks only and scoring on the next one (GW6 to GW16): no better than keeping the default settings, and behind on xG difference (−0.018 ± 0.007). The default is the best set of four past seasons; auto-pick chases the current one. See [the walk-forward test](docs/MODEL.md#would-auto-pick-have-helped-walk-forward).
 
 ---
 
@@ -246,7 +246,7 @@ Double-click `start.bat` (or run `python fpl.py --serve --open`). It serves the 
 ## 📝 Notes
 
 - Data source: the official FPL API (unofficial but free, no key). It hides the transfers you have made for the next gameweek until the deadline, so "My team" shows them only after a sync; selling prices, free transfers and chips are rebuilt from your public history.
-- Projections, not guarantees. The weights are backtested on this season only (see the [limits](docs/MODEL.md#rank-ties-and-noise)). For a longer test, past-season data is at [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League).
+- Projections, not guarantees. The Score weights are backtested on this season only (see the [limits](docs/MODEL.md#rank-ties-and-noise)); the team model also on [four past seasons](docs/MODEL.md#more-data-past-seasons).
 - Works as a Claude Code skill (`/fpl-rankings`), but needs no AI to run; a news layer could write adjustments to a file the model reads.
 
 ## 🤝 Contributing

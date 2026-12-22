@@ -1,6 +1,6 @@
 """Team-strength model + expected-points model.
 
-1) Teams: Poisson attack/defence ratings fitted on finished matches (target = xg_weight xG + the rest goals, 65/35 by default, recent
+1) Teams: Poisson attack/defence ratings fitted on finished matches (target = xg_weight xG + the rest goals, xG only by default, recent
    matches weigh more). FPL's coarse 2-5 overall strength is only a *prior* that fades as matches are played,
    so a side that's expected to be bad but is performing well stops being treated as an easy fixture.
 2) Players: expected points per upcoming fixture from blended xG/xA/goal/assist rates (shrunk toward the
@@ -19,6 +19,10 @@ RETURN_RE = re.compile(r"(Expected back|Suspended until) (\d{1,2}) ([A-Z][a-z]{2
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 
+# best of the 144 tested team-model sets over the four seasons 2022-23 to 2025-26 (tools/multi_season.py, docs/MODEL.md)
+TEAM_DEFAULT = {"xg_weight": 1.0, "half_life_gw": 24, "prior_strength": 20.0, "prior_scale": 0.20}
+
+
 # ------------------------------------------------------------------ teams
 def team_match_table(boot, fixtures, hist):
     """xG for/against per (fixture, team) from summed player xG."""
@@ -33,12 +37,13 @@ def team_match_table(boot, fixtures, hist):
 
 
 def fit_teams(boot, fixtures, xg, gw_now, prefs):
+    prefs = {**TEAM_DEFAULT, **prefs}
     ids = sorted(t["id"] for t in boot["teams"])
     idx = {t: i for i, t in enumerate(ids)}
     n = len(ids)
     tm = {t["id"]: t for t in boot["teams"]}
     obs = []
-    wx = prefs.get("xg_weight", 0.65)                 # share of xG (vs actual goals) in the fit target
+    wx = prefs["xg_weight"]                           # share of xG (vs actual goals) in the fit target
     for f in fixtures:
         if not f["finished"] or f["team_h_score"] is None or f["event"] is None:
             continue
@@ -46,11 +51,11 @@ def fit_teams(boot, fixtures, xg, gw_now, prefs):
         xh, xa = xg.get((f["id"], h)), xg.get((f["id"], a))
         yh = wx * xh + (1 - wx) * f["team_h_score"] if xh else float(f["team_h_score"])
         ya = wx * xa + (1 - wx) * f["team_a_score"] if xa else float(f["team_a_score"])
-        w = 0.5 ** ((gw_now - f["event"]) / prefs.get("half_life_gw", 12))
+        w = 0.5 ** ((gw_now - f["event"]) / prefs["half_life_gw"])
         obs.append((idx[h], idx[a], 1.0, yh, w))
         obs.append((idx[a], idx[h], -1.0, ya, w))
     s_overall = np.array([(tm[t]["strength_overall_home"] + tm[t]["strength_overall_away"]) / 2 for t in ids], float)
-    k = prefs.get("prior_scale", 0.10)
+    k = prefs["prior_scale"]
     a0 = k * (s_overall - 3.2)
     d0 = -k * (s_overall - 3.2)
     if obs:
@@ -59,7 +64,7 @@ def fit_teams(boot, fixtures, xg, gw_now, prefs):
         mu = float((W * Y).sum() / W.sum())
     else:
         I = J = np.array([], int); S = Y = W = np.array([]); mu = 1.4
-    ridge = 0.7 * prefs.get("prior_strength", 5.0)
+    ridge = 0.7 * prefs["prior_strength"]
 
     def unpack(th): return th[:n], th[n:2 * n], th[2 * n]
 

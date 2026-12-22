@@ -48,7 +48,7 @@ def build_data(boot, fixtures, hist, prefs, my_team=None, news=None, bt=None, bt
     data = {
         "meta": {"schema": 1, "built_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "gw_now": cur, "deadline": next((e["deadline_time"] for e in boot["events"] if e["id"] == nxt), None), "gw_next": nxt, "gws": gws, "generated": datetime.datetime.now().strftime("%d %b %Y %H:%M"),
                  "season": boot["events"][0]["deadline_time"][:4], "n_players": len(keep), "n_matches": model["n_obs"],
-                 "home_adv": round(model["h"], 3), "mu": round(model["mu"], 3), "prior_strength": prefs.get("prior_strength", 5.0),
+                 "home_adv": round(model["h"], 3), "mu": round(model["mu"], 3), "prior_strength": prefs.get("prior_strength", fm.TEAM_DEFAULT["prior_strength"]),
                  "horizon": prefs.get("default_horizon", 5), "budget": prefs.get("budget", 100.0)},
         "weights": prefs.get("weights", {"outlook": 60, "perf": 25, "value": 15}),
         "teams": teams, "grid": {str(k): v for k, v in grid.items()},
@@ -65,8 +65,7 @@ def build_data(boot, fixtures, hist, prefs, my_team=None, news=None, bt=None, bt
     data["bt"] = bt
     data["bt_tm"] = bt_tm
     data["auto"] = autopick.status(prefs)
-    data["tm_knobs"] = {"xg_weight": prefs.get("xg_weight", 0.65), "half_life_gw": prefs.get("half_life_gw", 12),
-                        "prior_strength": prefs.get("prior_strength", 5.0), "prior_scale": prefs.get("prior_scale", 0.10)}
+    data["tm_knobs"] = {k: prefs.get(k, v) for k, v in fm.TEAM_DEFAULT.items()}
     return data
 
 

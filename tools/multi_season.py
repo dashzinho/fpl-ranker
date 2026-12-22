@@ -1,11 +1,12 @@
 """Does the choice of team-model settings hold up on MORE data than this season?
 
-The weight-set backtest on the Model tab only has the current season (about ten gameweeks), so most sets are
-statistically tied. This script re-scores the same team-model sets on past seasons from the community archive
-vaastav/Fantasy-Premier-League (public, no key) and reports how stable the ordering is across seasons.
+The weight-set backtest on the Model tab only has the current season, so most sets are statistically tied. This script
+re-scores the same team-model sets on past seasons from the community archive vaastav/Fantasy-Premier-League (public, no
+key), reports how stable the ordering is across seasons, and tests the way the shipped default was chosen: pick the best
+set on all seasons but one, then score it on the one left out.
 
 Only the three TEAM-MODEL measures can be compared: goal difference, xG difference and goals likelihood. Points cannot,
-because past seasons have no defensive_contribution points (introduced in 2025-26) and a different squad shape.
+because seasons before 2025-26 have no defensive_contribution points.
 Seasons without xG (2021-22 and earlier) are skipped.
 
 Run:  python tools/multi_season.py            (downloads about 5 MB per season into data/history/, then prints a report)
@@ -18,7 +19,8 @@ from scipy.stats import rankdata, spearmanr
 import fpl_model as fm
 import backtest as bt
 
-SEASONS = ["2022-23", "2023-24", "2024-25"]
+SEASONS = ["2022-23", "2023-24", "2024-25", "2025-26"]
+OLD_DEFAULT = (0.65, 12, 5, 0.10)                     # shipped until December 2026: what the leave-one-out picks are compared with
 BASE = "https://raw.githubusercontent.com/vaastav/Fantasy-Premier-League/master/data/{s}/{f}"
 CACHE = os.path.join(ROOT, "data", "history")
 
@@ -91,6 +93,11 @@ def season_series(boot, fx, xg):
     return T, off, last
 
 
+def best_set(per, seasons):
+    """The set with the best mean rank of the three measures over these seasons."""
+    return int(np.argmax(sum(rankdata(bt._nanmean(np.concatenate([per[s][k] for s in seasons], axis=1), 1)) for k in ("gd", "xgd", "ll"))))
+
+
 def main():
     per, offs = {}, {}
     for s in SEASONS:
@@ -105,7 +112,7 @@ def main():
     if not per:
         sys.exit("no seasons could be loaded")
     seasons = list(per)
-    nS = len(bt.TM_SETS); d0 = bt.TM_SETS.index(tuple(bt.TM_DEFAULT[k] for k in bt.TM_KEYS))
+    nS = len(bt.TM_SETS); d0 = bt.TM_SETS.index(tuple(fm.TEAM_DEFAULT[k] for k in bt.TM_KEYS))
     print(f"\nTeam-model sets scored on {len(seasons)} past seasons ({', '.join(seasons)}); {sum(int((~np.isnan(per[s]['gd'][0])).sum()) for s in seasons)} gameweeks")
     allT = {k: np.concatenate([per[s][k] for s in seasons], axis=1) for k in ("gd", "xgd", "ll")}
     names = {"gd": "goal difference (rank corr.)", "xgd": "xG difference (rank corr.)", "ll": "goals likelihood (log-lik.)"}
@@ -127,8 +134,16 @@ def main():
             for b in range(a + 1, len(seasons)):
                 ra, rb = bt._nanmean(per[seasons[a]][k], 1), bt._nanmean(per[seasons[b]][k], 1)
                 print(f"   {names[k]:30} {seasons[a]} vs {seasons[b]}: {spearmanr(ra, rb)[0]:+.2f}")
-    mean_pct = sum(rankdata(bt._nanmean(allT[k], 1)) for k in ("gd", "xgd", "ll")) / 3
-    print(f"\nBest by mean rank of the three measures over all seasons: {bt.TM_SETS[int(np.argmax(mean_pct))]}   (this season's auto-pick: see the Model tab)")
+    if len(seasons) > 1:
+        old = bt.TM_SETS.index(OLD_DEFAULT)
+        print(f"\nLeave one season out: choose on the others, score on it, compared with {OLD_DEFAULT}")
+        picks = {s: best_set(per, [x for x in seasons if x != s]) for s in seasons}
+        for s, si in picks.items():
+            print(f"   {s}: {bt.TM_SETS[si]}")
+        for k in ("gd", "xgd", "ll"):
+            d = np.concatenate([per[s][k][si] - per[s][k][old] for s, si in picks.items()])
+            print(f"   {names[k]:30} {np.nanmean(d):+.4f} (se {float(bt._se(d, 0)):.4f})")
+    print(f"\nBest by mean rank of the three measures over all seasons: {bt.TM_SETS[best_set(per, seasons)]}   (this season's auto-pick: see the Model tab)")
 
 
 if __name__ == "__main__":
