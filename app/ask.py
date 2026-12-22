@@ -1,7 +1,7 @@
 """Answers from the last build: `python fpl.py ask status | team | players | fixtures | compare`.
 
-They read output/board.json, the same data the page shows, and never the network, unless that data is a day old or the
-deadline it was made for has passed: then it is rebuilt first. A short text by default, --json for scripts.
+They read output/board.json, the same data the page shows. When its deadline has passed, or it is a day old (an hour old on
+the last day before the deadline, when injury news moves), it is rebuilt first. A short text by default, --json for scripts.
 """
 import argparse, datetime, json, os, sys, unicodedata
 
@@ -19,9 +19,10 @@ def _local(iso):
 
 
 def _old(board, now):
-    """The deadline this board was made for has passed, or prices and injuries are a day old."""
-    m = board["meta"]
-    return bool(m["deadline"] and m["deadline"] <= now) or _time(now) - _time(m["built_at"]) > datetime.timedelta(days=1)
+    """The deadline this board was made for has passed, or its prices and injuries are too old to answer from."""
+    m, day = board["meta"], datetime.timedelta(days=1)
+    left = _time(m["deadline"]) - _time(now) if m["deadline"] else day
+    return left <= datetime.timedelta(0) or _time(now) - _time(m["built_at"]) > (day if left >= day else datetime.timedelta(hours=1))
 
 
 def _plain(s):

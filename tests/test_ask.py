@@ -78,7 +78,9 @@ class Ask(unittest.TestCase):
     def test_old_data_is_refreshed_first(self):
         def rebuild(path):
             json.dump(board(built_at="2026-12-26T11:30:00Z", squads={}), open(path, "w", encoding="utf-8"))
-        for built, now in (("2026-12-26T10:00:00Z", "2026-12-26T11:05:00Z"), ("2026-12-23T09:00:00Z", NOW)):    # deadline passed; two days old
+        for built, now in (("2026-12-26T10:50:00Z", "2026-12-26T11:05:00Z"),       # the deadline has passed
+                           ("2026-12-24T09:00:00Z", NOW),                          # more than a day old
+                           ("2026-12-26T07:00:00Z", "2026-12-26T08:30:00Z")):      # more than an hour old on the last day
             r = self.run_ask("status", "--json", data=board(built_at=built), refresh=rebuild, now=now)
             self.assertEqual(r["built_at"], "2026-12-26T11:30:00Z")
 

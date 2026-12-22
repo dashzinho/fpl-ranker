@@ -71,7 +71,7 @@ python fpl.py ask fixtures [TEAM] --weeks 3                       easiest runs o
 python fpl.py ask compare "Bruno Fernandes" Palmer                side by side
 ```
 
-Short text by default, `--json` for scripts (with `schema`, `gw`, `built_at` and `stale`). They read `output/board.json`, the same data as the page, and rebuild it first when it is a day old or its deadline has passed.
+Short text by default, `--json` for scripts (with `schema`, `gw`, `built_at` and `stale`). They read `output/board.json`, the same data as the page, and rebuild it first when its deadline has passed or it is a day old (an hour old on the last day before the deadline).
 
 > [!WARNING]
 > `--offline` skips fetching your FPL team and reuses your last saved squad (marked as saved on the page). With no saved squad yet, Home and My team stay empty until you update online (the Update button, or plain `python fpl.py`).
