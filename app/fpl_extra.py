@@ -157,7 +157,8 @@ def _txt(v, n=400):
 
 
 def load_insights(boot, ctx_refs):
-    """Validated insights or None. Anything that does not check out is dropped and counted."""
+    """Validated insights, or None when there are none for the next gameweek. Anything that does not check out is
+    dropped and counted."""
     try:
         raw = json.load(open(INSIGHTS_FILE, encoding="utf-8"))
     except Exception:                                   # noqa: BLE001
@@ -165,6 +166,8 @@ def load_insights(boot, ctx_refs):
     ids = {e["id"] for e in boot["elements"]}
     names = {e["id"]: e["web_name"] for e in boot["elements"]}
     nxt = next((e["id"] for e in boot["events"] if e["is_next"]), 1)
+    if raw.get("for_gw") != nxt:
+        return None
     dropped = []
 
     def pid(x):
@@ -215,6 +218,6 @@ def load_insights(boot, ctx_refs):
              "gw": int(ch["gw"]) if str(ch.get("gw") or "").isdigit() else None, "reason": _txt(ch.get("reason"))}
     watch = [{"id": pid(w.get("player_id")), "note": _txt(w.get("note"), 240)} for w in (raw.get("watch") or [])[:10] if pid(w.get("player_id"))]
     gen = datetime.datetime.fromtimestamp(os.path.getmtime(INSIGHTS_FILE)).strftime("%d %b %H:%M")   # never trust a model-written time
-    return {"generated": gen, "for_gw": raw.get("for_gw"), "summary": _txt(raw.get("summary"), 700),
+    return {"generated": gen, "for_gw": nxt, "summary": _txt(raw.get("summary"), 700),
             "adjustments": adj, "transfers": tr, "captain": captain, "chips": chips, "watch": watch,
             "dropped": dropped[:10], "names": {str(k): names[k] for k in {a["id"] for a in adj}}}

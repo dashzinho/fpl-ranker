@@ -44,11 +44,64 @@ class FreeTransfers(unittest.TestCase):
     def test_cap_of_five(self):
         self.assertEqual(fd._free_transfers(self.hist([(g, 0, 0) for g in range(2, 12)]), 12), 5)
 
+    def test_wildcard_and_free_hit_weeks_leave_the_count_unchanged(self):
+        rows = self.hist([(2, 0, 0), (3, 0, 0), (4, 1, 0)])
+        self.assertEqual(fd._free_transfers(rows, 5), 3)
+        self.assertEqual(fd._free_transfers(rows, 5, {3}), 2)      # no transfer used in GW3, but none added either
+
     def test_sell_price_rule(self):
-        self.assertEqual(fd._sell_price(61, 60, True), 60)         # rise of 0.1: no profit yet
-        self.assertEqual(fd._sell_price(63, 60, True), 61)         # rise of 0.3: sell at buy + 0.1
-        self.assertEqual(fd._sell_price(57, 60, True), 57)         # falls are fully lost
-        self.assertEqual(fd._sell_price(57, None, False), 57)
+        self.assertEqual(fd._sell_price(61, 60), 60)               # rise of 0.1: no profit yet
+        self.assertEqual(fd._sell_price(63, 60), 61)               # rise of 0.3: sell at buy + 0.1
+        self.assertEqual(fd._sell_price(57, 60), 57)               # falls are fully lost
+
+
+class MyTeam(unittest.TestCase):
+    """The squad behind every recommendation, rebuilt from invented public API answers."""
+    boot = {"elements": [{"id": i, "now_cost": c, "cost_change_start": up} for i, c, up in ((1, 57, 12), (2, 60, 3), (3, 80, 0), (4, 50, 0))],
+            "chips": [{"name": n, "start_event": a, "stop_event": b} for n in ("wildcard", "freehit") for a, b in ((2, 19), (20, 38))]}
+
+    def team(self, squads, transfers=(), chips=(), snapshot=None, gw=5):
+        api = {"/entry/7/": {"name": "Test"}, "/entry/7/transfers/": list(transfers),
+               "/entry/7/history/": {"chips": [{"name": n, "event": g} for n, g in chips],
+                                     "current": [{"event": g, "points": 50, "event_transfers": 0, "event_transfers_cost": 0} for g in range(1, gw + 1)]}}
+        for g, ids in squads.items():
+            api[f"/entry/7/event/{g}/picks/"] = {"picks": [{"element": i} for i in ids], "entry_history": {"bank": g, "value": 1000}}
+        old = fd.get, fd.load_snapshot
+        fd.get, fd.load_snapshot = api.__getitem__, lambda tid: snapshot
+        try:
+            return fd.fetch_my_team(7, gw, self.boot)
+        finally:
+            fd.get, fd.load_snapshot = old
+
+    @staticmethod
+    def snap(for_gw, *players):
+        return {"for_gw": for_gw, "chips": [], "transfers": {"made": 0, "limit": 2, "bank": 9.9, "value": 100.0},
+                "picks": [{"element": i, "purchase_price": b, "selling_price": s} for i, b, s in players]}
+
+    def sells(self, t):
+        return {p["element"]: p["selling_price"] for p in t["picks"]}
+
+    def test_a_player_held_since_the_start_sells_from_his_starting_price(self):
+        self.assertEqual(self.sells(self.team({5: [1, 2]})), {1: 5.1, 2: 5.8})                # 4.5 -> 5.7 and 5.7 -> 6.0
+
+    def test_an_old_snapshot_gives_purchase_prices_but_not_the_squad(self):
+        t = self.team({5: [1, 3]}, snapshot=self.snap(4, (1, 5.3, 5.5), (2, 5.7, 5.8)))
+        self.assertEqual((self.sells(t), t["source"], t["bank"]), ({1: 5.5, 3: 8.0}, "public", 0.5))
+
+    def test_this_weeks_snapshot_is_used_as_it_is(self):
+        t = self.team({5: [1]}, snapshot=self.snap(6, (2, 5.7, 5.8)))
+        self.assertEqual((self.sells(t), t["source"], t["bank"], t["free_transfers"]), ({2: 5.8}, "login snapshot", 9.9, 2))
+
+    def test_after_a_free_hit_the_squad_is_the_one_before_it(self):
+        fh = [{"element_in": 2, "element_in_cost": 60, "event": 5, "time": "2"}]                # bought for the Free Hit week only
+        t = self.team({4: [1, 2], 5: [3, 4]}, transfers=fh, chips=[("freehit", 5)])
+        self.assertEqual((self.sells(t), t["bank"], t["free_transfers"]), ({1: 5.1, 2: 5.8}, 0.4, 4))
+
+    def test_chips_left_follow_the_season_half(self):
+        used = [("wildcard", 3)]
+        t = self.team({5: [1]}, chips=used)
+        self.assertEqual((t["chips_left"], t["chip_window_ends_gw"]), (["freehit"], 19))
+        self.assertEqual(self.team({19: [1]}, chips=used, gw=19)["chips_left"], ["wildcard", "freehit"])   # a new set from GW20
 
 
 class Snapshot(unittest.TestCase):
@@ -71,7 +124,7 @@ class AIValidation(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             old = fx.INSIGHTS_FILE
             fx.INSIGHTS_FILE = os.path.join(d, "x.json")
-            json.dump(payload, open(fx.INSIGHTS_FILE, "w"))
+            json.dump({"for_gw": 11, **payload}, open(fx.INSIGHTS_FILE, "w"))
             try:
                 return fx.load_insights(self.boot, {"n1", "n2"})
             finally:
@@ -99,6 +152,11 @@ class AIValidation(unittest.TestCase):
         self.assertNotIn("\x00", r["summary"]); self.assertNotIn("\x1b", r["summary"])
         self.assertEqual(len(r["transfers"]), 1); self.assertEqual(r["chips"]["rec"], "none"); self.assertIsNone(r["chips"]["gw"])
         self.assertLessEqual(len(r["captain"]["alts"]), 3)
+
+    def test_advice_for_another_gameweek_is_ignored(self):
+        adj = [{"player_id": 3, "multiplier": 0.5, "until_gw": 10, "evidence": ["fpl_status"]}]
+        self.assertIsNone(self.load({"for_gw": 10, "adjustments": adj}))
+        self.assertIsNone(self.load({"for_gw": None, "adjustments": adj}))
 
     def test_garbage_file_returns_none(self):
         with tempfile.TemporaryDirectory() as d:

@@ -742,7 +742,7 @@ Object.assign(TIPS, {
   p_settings: 'Planner style, how much your bench counts, and players you never want to sell or buy. These affect the planner and the best-moves search.',
   p_lock: 'Never suggest selling this player.',
   p_excl: 'Never suggest buying this player.',
-  pl_ft: 'Free transfers available that gameweek. They roll forward (maximum 5); a Free Hit or Wildcard week does not use them.',
+  pl_ft: 'Free transfers available that gameweek. They roll forward (maximum 5); a Free Hit or Wildcard week leaves the number unchanged.',
   pl_chip: 'Play a chip this gameweek. Only chips you still have are listed.',
   pl_suggest: 'Builds a plan week by week using the style below: it adds the transfer with the best net gain, keeps going while moves clear the style\'s threshold, and respects your locks, exclusions and budget.',
   ai_what: 'The AI layer is a Claude Code skill. It cannot browse or run commands; it reads one exported file and writes one JSON file, which this page validates before showing.',
@@ -793,8 +793,7 @@ function simulate(m, K, pl, plc, ft0, gws) {
       squad = sq; bank = bk; r.sq = sq; r.bank = bk; r.buy = {...buy};
       r.value = squadValue(sq, g, chip === 'bboost' || chip === '3xc' ? chip : '');
     }
-    const used = chip === 'freehit' || chip === 'wildcard' ? 0 : moves.length;
-    ft = Math.min(5, Math.max(0, ft - used) + 1);
+    if (chip !== 'freehit' && chip !== 'wildcard') ft = Math.min(5, Math.max(0, ft - moves.length) + 1);
     total += r.value - r.hit; hits += r.hit; out.push(r);
   });
   return {rows: out, total, hits};
@@ -1019,8 +1018,8 @@ function viewHome() {
     if (fl.length || hl) alerts.push(`<div class="mvline"><span class="tm">${esc(TEAM[p.t].short)}</span><b>${esc(p.n)}</b> ${fl.filter(Boolean).join(' ')}${hl ? `<a class="nl" href="${esc(safeUrl(hl.link))}" target="_blank" rel="noopener noreferrer">${esc(hl.title.slice(0, 70))}${hl.title.length > 70 ? '…' : ''}</a>` : ''}</div>`);
   });
   const squadAlerts = card('Squad alerts', alerts.length ? alerts.slice(0, 8).join('') + (alerts.length > 8 ? `<div class="note">+${alerts.length - 8} more</div>` : '') : '<div class="mvline">✓ No injury, card, rotation or price flags on your squad.</div>', 'span2');
-  const ai = card('AI analysis', D.ai ? `<div style="font-size:13px">${esc(D.ai.summary)}</div><div class="note" style="margin:6px 0 0">Generated ${esc(D.ai.generated)}${D.ai.for_gw && D.ai.for_gw !== D.meta.gw_next ? ' · <b class="d-dn">for GW' + D.ai.for_gw + ', out of date</b>' : ''} · ${D.ai.adjustments.length} adjustment${D.ai.adjustments.length === 1 ? '' : 's'} (${S.ai ? 'applied' : 'not applied'}) <a href="#" data-gotoai="1">details</a></div>`
-    : '<div class="note" style="margin:0">Not run yet. The AI layer reads the news and your squad and writes a structured report. <a href="#" data-gotoai="1">Open the AI tab</a></div>');
+  const ai = card('AI analysis', D.ai ? `<div style="font-size:13px">${esc(D.ai.summary)}</div><div class="note" style="margin:6px 0 0">Generated ${esc(D.ai.generated)} · ${D.ai.adjustments.length} adjustment${D.ai.adjustments.length === 1 ? '' : 's'} (${S.ai ? 'applied' : 'not applied'}) <a href="#" data-gotoai="1">details</a></div>`
+    : '<div class="note" style="margin:0">Not run for this gameweek. The AI layer reads the news and your squad and writes a structured report. <a href="#" data-gotoai="1">Open the AI tab</a></div>');
   const mineNews = N.filter(it => it.ids.some(i => c.owned.has(i))).slice(0, 4);
   const news = card('Headlines on your players', mineNews.length ? `<div class="cols2">${mineNews.map(newsLine).join('')}</div>` : '<div class="note" style="margin:0">Nothing about your players in the latest headlines.</div>', 'span3');
   return `<div class="homegrid">${deadline}${rate}${moves}${squadAlerts}${ai}${news}</div>`;
@@ -1032,14 +1031,13 @@ function viewAI() {
   const run = `<div class="card section"><h3 class="panel-title">Run the AI analysis ${info('ai_what')}</h3>
     <div class="note" style="margin:0 0 8px">Runs the Claude Code skill <code>fpl-ai-insights</code> in the background. It reads only <code>data/ai_context.json</code> (your squad, candidates and the headlines), has no web or shell access, and writes <code>data/ai_insights.json</code>. This page then validates every field before showing it. Takes about half a minute and costs a few tens of cents of your Claude usage.</div>
     <button class="plan" id="runai" ${served ? '' : 'disabled'}>${served ? 'Run AI analysis' : 'Open the page with start.bat to enable'}</button> <span id="aistatus" class="muted" style="margin-left:8px"></span></div>`;
-  if (!a) return `<div class="mygrid"><div>${run}</div><div class="card empty">No analysis yet. Run it to get news-aware adjustments, captain, transfer and chip commentary.</div></div>`;
+  if (!a) return `<div class="mygrid"><div>${run}</div><div class="card empty">No analysis for this gameweek. Run it to get news-aware adjustments, captain, transfer and chip commentary.</div></div>`;
   const ref = r => { const m = /^n(\d+)$/.exec(r); const it = m ? NEWS[+m[1] - 1] : null; return it ? `<a href="${esc(safeUrl(it.link))}" target="_blank" rel="noopener noreferrer" title="${esc(it.title)}">${esc(it.src)}</a>` : '<span class="muted">FPL status</span>'; };
   const nm = id => PL[id] ? esc(PL[id].n) : '#' + id;
   const adj = a.adjustments.length ? `<table class="mt"><thead><tr><th>Player</th><th class="r" ${tip('ai_mult')}>× xPts</th><th>Until</th><th>Why</th><th>Evidence</th></tr></thead><tbody>${a.adjustments.map(x => `<tr><td><b>${nm(x.id)}</b> <span class="tag">${x.conf}</span></td><td class="r num">${x.mult}</td><td class="num">GW${x.until}</td><td>${esc(x.reason)}</td><td>${x.evidence.map(ref).join(', ')}</td></tr>`).join('')}</tbody></table>` : '<div class="note" style="margin:0">No adjustments: the headlines do not add anything beyond the official FPL status.</div>';
-  const stale = a.for_gw && a.for_gw !== D.meta.gw_next;
   return `<div class="mygrid"><div>${run}
       <div class="card section" style="margin-top:14px"><h3 class="panel-title">Summary</h3><div style="font-size:13.5px">${esc(a.summary)}</div>
-        <div class="note" style="margin:8px 0 0">Generated ${esc(a.generated)} for GW${a.for_gw || '?'}${stale ? ' <b class="d-dn">(out of date: run it again)</b>' : ''}. ${a.dropped && a.dropped.length ? `${a.dropped.length} item(s) were discarded because they failed validation.` : ''}</div></div>
+        <div class="note" style="margin:8px 0 0">Generated ${esc(a.generated)} for GW${a.for_gw}. ${a.dropped && a.dropped.length ? `${a.dropped.length} item(s) were discarded because they failed validation.` : ''}</div></div>
       <div class="card section" style="margin-top:14px"><h3 class="panel-title">Availability adjustments</h3>${adj}
         <label class="chk" style="margin-top:8px" ${tip('ai_apply')}><input type="checkbox" id="aiapply" ${S.ai ? 'checked' : ''}> Apply these adjustments to the projections everywhere</label>
         <div class="note" style="margin:0">Off by default: they are the AI's judgement from headlines, not a tested model. Each one is capped (×0.2 to ×1.2) and must cite a headline. The Free Hit squad and chip table come from the Python model and are not adjusted.</div></div></div>

@@ -41,6 +41,14 @@ class PageScript(unittest.TestCase):
             r = subprocess.run(["node", "--check", f], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr[:500])
 
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_planner_keeps_the_free_transfers_through_a_chip_week(self):
+        html = open(os.path.join(ROOT, "app", "board_template.html"), encoding="utf-8").read()
+        js = ("const squadValue = () => 0, PL = {};\n" + re.search(r"^function simulate\(.*?^}", html, re.S | re.M).group(0)
+              + "\nconsole.log(simulate({bank: 0}, [], {}, {6: 'wildcard', 8: 'freehit'}, 2, [5, 6, 7, 8, 9]).rows.map(r => r.ft).join())")
+        r = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+        self.assertEqual(r.stdout.strip(), "2,3,3,4,4", r.stderr[:500])
+
     def test_template_has_the_data_placeholder_once(self):
         html = open(os.path.join(ROOT, "app", "board_template.html"), encoding="utf-8").read()
         self.assertEqual(html.count("__DATA__"), 1)

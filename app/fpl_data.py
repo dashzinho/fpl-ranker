@@ -99,54 +99,56 @@ def sync_players(boot, workers=6, log=print):
     return len(todo)
 
 
-def _free_transfers(hist_current, next_gw):
-    """Replay the 1/wk, bank-up-to-5 rule from public history (chip weeks: wildcard/free hit don't use or reset FTs)."""
+def _free_transfers(hist_current, next_gw, chip_gws=()):
+    """Replay the 1/wk, bank-up-to-5 rule from public history. A Wildcard or Free Hit week leaves the count unchanged."""
+    made = {x["event"]: x["event_transfers"] for x in hist_current}
     ft = 1
-    for gw in range(2, next_gw + 1):
-        ft = min(ft + 1, 5) if gw > 2 else 1
-        if gw == next_gw:
-            break
-        r = next((x for x in hist_current if x["event"] == gw), None)
-        if r:
-            ft = max(ft - r["event_transfers"], 0) if r["event_transfers_cost"] == 0 else 0
+    for gw in range(2, next_gw):
+        if gw not in chip_gws:
+            ft = min(max(ft - made.get(gw, 0), 0) + 1, 5)
     return ft
 
 
-def _sell_price(now_cost, buy, bought):
-    """FPL rule: sell = buy + floor(half the rise). Falls back to current price if the buy price is unknown."""
-    if buy is None or not bought or now_cost <= buy:
-        return now_cost                                  # never bought by you, or the price has fallen: sells at today's price
-    return buy + (now_cost - buy) // 2                   # a rise: you keep half, rounded down to 0.1
+def _sell_price(now_cost, buy):
+    """FPL rule: a price rise earns you half of it, rounded down to 0.1; a fall is lost in full."""
+    return min(now_cost, buy + (now_cost - buy) // 2)
 
 
-def fetch_my_team(team_id, gw, boot=None):
-    """Manager's squad plus chips, transfers and selling prices.
-    Public API gives history/chips/transfers. If data/my_team_login.json exists (captured from a logged-in browser
-    session via /api/my-team/) it overrides squad, exact selling prices, chip availability and pending transfers."""
+def fetch_my_team(team_id, gw, boot):
+    """Manager's squad plus chips, transfers and selling prices, as they stand after gameweek `gw`.
+    Public API gives history/chips/transfers, but not the moves already made for the next gameweek. data/my_team_login.json
+    (captured from a logged-in browser session via /api/my-team/) has them: while it is for the next gameweek it overrides
+    squad, exact selling prices, chip availability and pending transfers. An older one only supplies purchase prices."""
     try:
-        picks = get(f"/entry/{team_id}/event/{gw}/picks/")
         entry = get(f"/entry/{team_id}/")
         hist = get(f"/entry/{team_id}/history/")
         trs = get(f"/entry/{team_id}/transfers/")
+        played = {n: {c["event"] for c in hist.get("chips", []) if c["name"] == n} for n in ("freehit", "wildcard")}
+        # a Free Hit squad lasts one gameweek, then the squad of the gameweek before it comes back
+        picks = get(f"/entry/{team_id}/event/{gw - 1 if gw in played['freehit'] else gw}/picks/")
         eh = picks["entry_history"]
+        windows = [c for c in boot["chips"] if c["start_event"] <= gw + 1 <= c["stop_event"]]
+        left = [c for c in windows if not any(u["name"] == c["name"] and c["start_event"] <= u["event"] <= c["stop_event"]
+                                              for u in hist.get("chips", []))]
         out = {"picks": picks["picks"], "bank": eh["bank"] / 10.0, "value": eh["value"] / 10.0, "name": entry.get("name"),
                "gw": gw, "source": "public",
                "chips_used": [{"name": c["name"], "gw": c["event"]} for c in hist.get("chips", [])],
                "history": [{"gw": x["event"], "pts": x["points"], "transfers": x["event_transfers"], "cost": x["event_transfers_cost"]}
                            for x in hist["current"]],
-               "free_transfers": _free_transfers(hist["current"], gw + 1), "free_transfers_exact": False,
-               "pending": None, "chips_left": None, "chip_window_ends_gw": None, "captured": None, "free_total": None}
-        # selling prices from transfer history (bought price) vs current price
-        if boot:
-            cost = {e["id"]: e["now_cost"] for e in boot["elements"]}
-            bought = {}
-            for t in sorted(trs, key=lambda x: x["time"]):
-                bought[t["element_in"]] = t["element_in_cost"]
-            for p in out["picks"]:
-                nc = cost.get(p["element"])
-                p["selling_price"] = _sell_price(nc, bought.get(p["element"]), p["element"] in bought) / 10.0 if nc else None
+               "free_transfers": _free_transfers(hist["current"], gw + 1, played["freehit"] | played["wildcard"]),
+               "free_transfers_exact": False, "pending": None, "chips_left": [c["name"] for c in left],
+               "chip_window_ends_gw": min((c["stop_event"] for c in left), default=None), "captured": None, "free_total": None}
         sn = load_snapshot(team_id)
-        if sn:
+        # purchase prices: the season's starting price, unless the login snapshot or a (non Free Hit) transfer says otherwise
+        cost = {e["id"]: e["now_cost"] for e in boot["elements"]}
+        buy = {e["id"]: e["now_cost"] - e["cost_change_start"] for e in boot["elements"]}
+        buy.update({p["element"]: round(p["purchase_price"] * 10) for p in (sn or {}).get("picks", [])})
+        buy.update({t["element_in"]: t["element_in_cost"] for t in sorted(trs, key=lambda x: x["time"])
+                    if t["event"] not in played["freehit"]})
+        for p in out["picks"]:
+            nc = cost.get(p["element"])
+            p["selling_price"] = _sell_price(nc, buy[p["element"]]) / 10.0 if nc else None
+        if sn and sn["for_gw"] == gw + 1:
             t = sn["transfers"]
             made, limit, per = t.get("made", 0), t.get("limit"), t.get("cost", 4)
             free_left = 99 if limit is None else max(limit - made, 0)
