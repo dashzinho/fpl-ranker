@@ -337,6 +337,7 @@ def project(boot, fixtures, hist, model, prefs, horizon_gws=8):
             "pts": e["total_points"], "mins": mins_played,
             "p90": round(e["total_points"] / (mins_played / 90.0), 2) if mins_played else 0.0,
             "xgi90": round(float(e.get("expected_goal_involvements_per_90") or 0), 2),
+            "ga90": round((e["goals_scored"] + e["assists"]) / (mins_played / 90.0), 2),
             "bn90": round(e["bonus"] / (mins_played / 90.0), 2) if mins_played else 0.0,
             "dcr": round(pr["dc"], 2), "p60": round(pr["p60"], 2), "pm1": round(pr["pm1"], 2),
             "news": e["news"] or "", "chance": e["chance_of_playing_next_round"], "st": e["status"],

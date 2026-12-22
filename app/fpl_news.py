@@ -141,5 +141,12 @@ def fetch_news(boot, ttl_min=15, force=False, log=print):
     return res
 
 
+def cached():
+    try:
+        return json.load(open(CACHE, encoding="utf-8"))
+    except Exception:                                   # noqa: BLE001
+        return {"items": []}
+
+
 def news_sig(news):
     return hashlib.md5(json.dumps([n["link"] for n in news.get("items", [])[:60]]).encode()).hexdigest()[:10]

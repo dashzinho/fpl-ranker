@@ -9,24 +9,27 @@
     python fpl.py --serve --open   serve the page locally; its "Update" button re-runs this flow (see start.bat)
     python fpl.py --import-snapshot FILE   import a logged-in team snapshot downloaded by the "Sync FPL team" bookmarklet
     python fpl.py --backtest          score the model on already-played gameweeks (see backtest.py)
+    python fpl.py --team ID           set your FPL team (the number in the URL on the Points page), then build
+    python fpl.py ask ...             one question, answered in the terminal: status, team, players, fixtures, compare (ask --help)
 
 Layout (created on first run):
     prefs.json     preferences (look-ahead, weights, budget, model knobs)
     prefs.local.json   private overrides, git-ignored (put "fpl_team_id" here)
     app/           code + HTML template
     data/          cached API data (bootstrap, fixtures, one file per player) + state.json
-    output/        fpl_rankings.html (all data embedded, opens offline)
+    output/        fpl_rankings.html (all data embedded, opens offline) and board.json (the same data, for scripts)
 
 Update logic (keeps it cheap): bootstrap + fixtures are ~2 MB; per-player histories are only re-fetched for
 players whose minutes/points changed; if the data fingerprint is unchanged nothing is rebuilt; if the last
 check was < min_refresh_minutes ago no network call is made at all.
 """
-import argparse, hashlib, json, os, subprocess, sys, time, webbrowser
+import argparse, contextlib, hashlib, json, os, subprocess, sys, time, webbrowser
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 APP, DATA, OUT = (os.path.join(ROOT, d) for d in ("app", "data", "output"))
 STATE = os.path.join(DATA, "state.json")
 HTML = os.path.join(OUT, "fpl_rankings.html")
+BOARD = os.path.join(OUT, "board.json")
 DEPS = {"numpy": "numpy", "scipy": "scipy"}
 DEFAULT_PREFS = {
     "default_horizon": 5, "horizon_max": 8, "weights": {"outlook": 60, "perf": 25, "value": 15},
@@ -94,6 +97,11 @@ def setup():
 
 
 def main():
+    if sys.argv[1:2] == ["ask"]:
+        sys.path.insert(0, APP)
+        import ask
+        sys.stdout.reconfigure(encoding="utf-8")     # player names, also when the output is piped on Windows
+        return ask.main(sys.argv[2:], BOARD, refresh_board, utc_now())
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--open", action="store_true"); ap.add_argument("--force", action="store_true")
     ap.add_argument("--offline", action="store_true")
@@ -102,7 +110,12 @@ def main():
     ap.add_argument("--port", type=int, default=8801)
     ap.add_argument("--import-snapshot", metavar="FILE", help="import my_team_raw.json saved by the Sync FPL team bookmarklet")
     ap.add_argument("--backtest", action="store_true", help="evaluate the model on past gameweeks and print a report")
+    ap.add_argument("--team", type=int, metavar="ID", help="set your FPL team id (saved in prefs.local.json)")
     a = ap.parse_args()
+    if a.team:
+        sys.path.insert(0, APP)
+        import autopick
+        autopick.merge_local(ROOT, {"fpl_team_id": a.team})
     if a.import_snapshot:
         return import_snapshot(a.import_snapshot)
     if a.backtest:
@@ -131,6 +144,44 @@ def import_snapshot(path):
     nxt = next((e["id"] for e in boot["events"] if e["is_next"]), 1)
     sn = fd.write_snapshot(int(body["team_id"]), body["my_team"], nxt)
     log(f"Imported snapshot for GW{nxt} ({len(sn['picks'])} players). Now run: python fpl.py --force")
+
+
+def utc_now():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def my_team(prefs, boot, offline):
+    """Your squad, from the API or else the last one saved; None without a team id."""
+    import fpl_data as fd
+    tid = prefs.get("fpl_team_id")
+    if not tid:
+        return None
+    my = None
+    if not offline:
+        cur = next((e["id"] for e in boot["events"] if e["is_current"]), 1)
+        my = fd.fetch_my_team(tid, cur, boot)
+        if "error" not in my:
+            fd.cache_my_team(tid, my)
+            return my
+    stale = fd.cached_my_team(tid)                   # offline, or the API failed: fall back to the last good squad
+    if stale:
+        log(f"  using your squad from {stale['stale']} (could not fetch a fresh one)")
+    return stale or my
+
+
+def refresh_board():
+    """Fetch and project again for `ask`. The page and the weekly weight-set backtest (about a minute) wait for the next
+    normal run."""
+    with contextlib.redirect_stdout(sys.stderr):     # the answer is the only thing `ask` prints
+        if not load_state().get("setup_done"):
+            setup()
+        import backtest as bt, fpl_data as fd, fpl_news as fn, fpl_report as fr
+        prefs = load_prefs()
+        boot, fixtures = fd.fetch_core(log)
+        fd.sync_players(boot, log=log)
+        data = fr.build_data(boot, fixtures, fd.load_histories(boot), prefs, my_team(prefs, boot, False), fn.cached())
+        bt.save_forecast(data, utc_now())
+        fr.write_board(data, BOARD)
 
 
 def _run(a):
@@ -163,7 +214,7 @@ def _run(a):
     news = {"items": []}
     if prefs.get("news", True):
         try:
-            news = fn.fetch_news(boot, ttl_min=prefs.get("news_ttl_minutes", 15), force=False, log=log) if not a.offline                 else (json.load(open(fn.CACHE, encoding="utf-8")) if os.path.exists(fn.CACHE) else news)
+            news = fn.cached() if a.offline else fn.fetch_news(boot, ttl_min=prefs.get("news_ttl_minutes", 15), force=False, log=log)
         except Exception as e:                       # noqa: BLE001
             log(f"  news skipped: {e}")
     sig = fd.data_signature(boot, fixtures) + fn.news_sig(news)
@@ -176,19 +227,7 @@ def _run(a):
     if not a.offline:
         fd.sync_players(boot, log=log)
     hist = fd.load_histories(boot)
-    my = None
-    tid = prefs.get("fpl_team_id")
-    if tid:
-        if not a.offline:
-            cur = next((e["id"] for e in boot["events"] if e["is_current"]), 1)
-            my = fd.fetch_my_team(tid, cur, boot)
-            if my and "error" not in my:
-                fd.cache_my_team(tid, my)
-        if a.offline or not my or "error" in my:       # offline, or the API failed: fall back to the last good squad
-            stale = fd.cached_my_team(tid)
-            if stale:
-                my = stale
-                log(f"  using your squad from {stale['stale']} (could not fetch a fresh one)")
+    my = my_team(prefs, boot, a.offline)
     try:
         fd.update_fdr_history(fixtures, next((e["id"] for e in boot["events"] if e["is_next"]), 1))
     except Exception as e:                           # noqa: BLE001
@@ -209,7 +248,8 @@ def _run(a):
         log(f"  backtest skipped: {e}"); btr = None
     s_prefs = sig_prefs()                            # prefs.local.json may just have changed: do not rebuild again next run
     data = fr.build_data(boot, fixtures, hist, prefs, my, news, btr, bt.sets_for_page(tms, prefs))
-    bt.save_forecast(data, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    bt.save_forecast(data, utc_now())
+    fr.write_board(data, BOARD)
     size = fr.write_html(data, HTML)
     nxt = data["meta"]["gw_next"]
     state.update({"setup_done": True, "code": s_code, "prefs": s_prefs, "data_sig": sig, "gw_next": nxt,

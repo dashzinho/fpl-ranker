@@ -46,7 +46,7 @@ def build_data(boot, fixtures, hist, prefs, my_team=None, news=None, bt=None, bt
     elif my_team:
         mine = {"error": my_team["error"]}
     data = {
-        "meta": {"gw_now": cur, "deadline": next((e["deadline_time"] for e in boot["events"] if e["id"] == nxt), None), "gw_next": nxt, "gws": gws, "generated": datetime.datetime.now().strftime("%d %b %Y %H:%M"),
+        "meta": {"schema": 1, "built_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "gw_now": cur, "deadline": next((e["deadline_time"] for e in boot["events"] if e["id"] == nxt), None), "gw_next": nxt, "gws": gws, "generated": datetime.datetime.now().strftime("%d %b %Y %H:%M"),
                  "season": boot["events"][0]["deadline_time"][:4], "n_players": len(keep), "n_matches": model["n_obs"],
                  "home_adv": round(model["h"], 3), "mu": round(model["mu"], 3), "prior_strength": prefs.get("prior_strength", 5.0),
                  "horizon": prefs.get("default_horizon", 5), "budget": prefs.get("budget", 100.0)},
@@ -68,6 +68,12 @@ def build_data(boot, fixtures, hist, prefs, my_team=None, news=None, bt=None, bt
     data["tm_knobs"] = {"xg_weight": prefs.get("xg_weight", 0.65), "half_life_gw": prefs.get("half_life_gw", 12),
                         "prior_strength": prefs.get("prior_strength", 5.0), "prior_scale": prefs.get("prior_scale", 0.10)}
     return data
+
+
+def write_board(data, out_path):
+    """The same data as a file for scripts and `fpl.py ask`; a reader never sees a half-written one."""
+    json.dump(data, open(out_path + ".tmp", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    os.replace(out_path + ".tmp", out_path)
 
 
 def write_html(data, out_path):

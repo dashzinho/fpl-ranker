@@ -41,7 +41,7 @@ class ReturnDates(unittest.TestCase):
         sc = {k: {p: 1 for p in ("GKP", "DEF", "MID", "FWD")} for k in ("goals_scored", "clean_sheets", "goals_conceded", "defensive_contribution")}
         player = {"id": 5, "element_type": 3, "team": 1, "status": status, "chance_of_playing_next_round": chance, "news": news, "minutes": 900,
                   "web_name": "A", "first_name": "A", "second_name": "B", "now_cost": 50, "selected_by_percent": "1", "form": "1", "total_points": 40,
-                  "bonus": 0, "ep_next": "1"}
+                  "bonus": 0, "goals_scored": 3, "assists": 2, "ep_next": "1"}
         boot = {"teams": teams, "elements": [player], "game_config": {"scoring": {**sc, "short_play": 1, "long_play": 2, "assists": 3, "saves": 1, "bonus": 1}},
                 "events": [{"id": i, "is_current": i == 10, "is_next": i == 11, "deadline_time": "2026-08-15T10:00:00Z"} for i in range(1, 15)]}
         fixtures = [{"id": i, "event": 11 + i, "finished": False, "team_h": 1, "team_a": 2, "kickoff_time": k}

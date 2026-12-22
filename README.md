@@ -58,7 +58,20 @@ First run sets itself up (creates `data/` and `output/`, installs `numpy` and `s
 | A gameweek has just finished (all matches done) | also re-runs the weight-set backtest (about 40 s, once) and, if auto-pick is on, adopts the best team-model set |
 | A new season has started | last season's `data/` is renamed to `data-<year>/` and the app starts clean (your FPL team id changes too) |
 
-**Flags:** `--force` (rebuild anyway) · `--offline` (cached data only) · `--open` (open the page) · `--serve` (local server with the Update button) · `--backtest` (print the backtest report)
+**Flags:** `--force` (rebuild anyway) · `--offline` (cached data only) · `--open` (open the page) · `--serve` (local server with the Update button) · `--backtest` (print the backtest report) · `--team ID` (set your FPL team: the number in the URL on the Points page)
+
+### Ask from the terminal
+
+```
+python fpl.py ask status                                          deadline, free transfers, flagged players in your squad
+python fpl.py ask team                                            best eleven, captain and bench from your 15
+python fpl.py ask players --pos MID,FWD --max-price 7 --fit       ranked by projected points
+python fpl.py ask players --sort underperformance --mine          xG+xA against real goals and assists, your squad only
+python fpl.py ask fixtures [TEAM] --weeks 3                       easiest runs of matches first
+python fpl.py ask compare "Bruno Fernandes" Palmer                side by side
+```
+
+Short text by default, `--json` for scripts (with `schema`, `gw`, `built_at` and `stale`). They read `output/board.json`, the same data as the page, and rebuild it first when it is a day old or its deadline has passed.
 
 > [!WARNING]
 > `--offline` skips fetching your FPL team and reuses your last saved squad (marked as saved on the page). With no saved squad yet, Home and My team stay empty until you update online (the Update button, or plain `python fpl.py`).
@@ -217,13 +230,13 @@ tests/          unit tests and a syntax check of the page script (run in CI)
 LICENSE         MIT
 CONTRIBUTING.md how to report bugs and send pull requests
 prefs.json      preferences
-app/            fpl_data.py (API + cache), fpl_model.py (team strength + expected points), backtest.py (accuracy,
+app/            ask.py (the ask commands), fpl_data.py (API + cache), fpl_model.py (team strength + expected points), backtest.py (accuracy,
                 official-FDR comparison, 33k weight sets), autopick.py, fpl_report.py, fpl_extra.py, fpl_news.py,
                 server.py, board_template.html
 docs/           MODEL.md (full model + backtest explanation), demo.gif and screenshots used in this README
 data/           cached API data, state.json, backtest.json, backtest_sets.json/.npz, auto_pick.json, my_team_cache.json,
                 fdr_history.json, forecasts/, history/ (git-ignored)
-output/         fpl_rankings.html (git-ignored, data embedded)
+output/         fpl_rankings.html (data embedded) and board.json (the same data, for scripts), git-ignored
 ```
 
 ## 👆 One-click mode (Update button)
