@@ -43,7 +43,10 @@ class Ask(unittest.TestCase):
         self.assertEqual((r["bank"], r["free_transfers"], [p["sell"] for p in r["bench"]]), (1.5, 2, [4.9] * 4))
 
     def test_mine_lists_the_whole_squad(self):
-        self.assertEqual(len(self.run_ask("players", "--mine", "--json")["players"]), 15)
+        data = board()
+        data["players"][14]["mins"] = 0              # a reserve who has not played
+        self.assertEqual(len(self.run_ask("players", "--mine", "--json", data=data)["players"]), 15)
+        self.assertEqual(len(self.run_ask("players", "--mine", "--min-minutes", "90", "--json", data=data)["players"]), 14)
 
     def test_an_unknown_team_gets_the_names_to_choose_from(self):
         with self.assertRaisesRegex(SystemExit, "Arsenal, Leeds, Burnley"):

@@ -152,8 +152,9 @@ def players(board, a, now):
     if not set(pos) <= set(POS.values()):
         sys.exit(f"--pos takes {', '.join(POS.values())}, separated by commas.")
     mine = {k["id"] for k, _ in _squad(board)} if a.mine else None
+    least = a.min_minutes if a.min_minutes is not None else 0 if a.mine else MIN_MINUTES
     cards = [_card(board, p, gws) for p in board["players"]
-             if POS[p["p"]] in pos and (a.max_price is None or p["pr"] <= a.max_price) and p["mins"] >= a.min_minutes
+             if POS[p["p"]] in pos and (a.max_price is None or p["pr"] <= a.max_price) and p["mins"] >= least
              and (not a.fit or p["st"] == "a") and (mine is None or p["id"] in mine)]
     cards.sort(key=SORTS[a.sort], reverse=True)
     cards = cards[:a.limit or (15 if a.mine else 10)]
@@ -193,7 +194,7 @@ def main(argv, path, refresh, now):
     p = sub.add_parser("players", parents=[common, weeks], help="players filtered and ranked")
     p.add_argument("--pos", help="GKP, DEF, MID, FWD; several with commas")
     p.add_argument("--max-price", type=float)
-    p.add_argument("--min-minutes", type=int, default=MIN_MINUTES)
+    p.add_argument("--min-minutes", type=int, help=f"default {MIN_MINUTES}, or 0 with --mine")
     p.add_argument("--fit", action="store_true", help="only players without an injury flag")
     p.add_argument("--mine", action="store_true", help="only your squad")
     p.add_argument("--sort", choices=SORTS, default="xpts", help="underperformance = xG+xA minus real goals and assists, per 90")
