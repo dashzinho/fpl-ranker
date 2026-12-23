@@ -101,6 +101,13 @@ def setup():
 
 
 def main():
+    try:
+        command()
+    except RuntimeError as e:                        # the FPL API did not answer
+        sys.exit(f"{e}. FPL closes it for a while around each deadline: try again later, or check your connection.")
+
+
+def command():
     if sys.argv[1:2] == ["ask"]:
         sys.path.insert(0, APP)
         import ask
@@ -120,6 +127,8 @@ def main():
         sys.path.insert(0, APP)
         import autopick
         autopick.merge_local(ROOT, {"fpl_team_id": a.team})
+    if (a.offline or a.backtest or a.import_snapshot) and not os.path.exists(os.path.join(DATA, "bootstrap.json")):
+        sys.exit("No data yet. Run this once first: python fpl.py")
     if a.import_snapshot:
         return import_snapshot(a.import_snapshot)
     if a.backtest:
@@ -129,7 +138,11 @@ def main():
     if a.serve:
         import copy
         b = copy.copy(a); b.open = False; b.serve = False
-        _run(b)                                   # make sure a page exists / is current
+        try:
+            _run(b)                               # make sure a page exists / is current
+        except RuntimeError as e:
+            if not os.path.exists(HTML): raise
+            log(f"{e}. Showing the last build.")
         sys.path.insert(0, APP)
         import server
         server.serve(ROOT, HTML, [sys.executable, os.path.abspath(__file__), "--now"], a.port, a.open)

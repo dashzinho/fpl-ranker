@@ -3,8 +3,8 @@ import http.server, json, os, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "app"))
-import backtest as bt, fpl_data as fd, fpl_extra as fx, fpl_model as fm, fpl_news as fn, server   # noqa: E402
+sys.path[:0] = [ROOT, os.path.join(ROOT, "app")]
+import backtest as bt, fpl, fpl_data as fd, fpl_extra as fx, fpl_model as fm, fpl_news as fn, server   # noqa: E402
 
 
 class BanProbs(unittest.TestCase):
@@ -513,6 +513,31 @@ class Port(unittest.TestCase):
     def test_a_port_in_use_is_left_to_the_program_that_has_it(self):
         with http.server.ThreadingHTTPServer(("127.0.0.1", 0), None) as other, server.bind(None, other.server_port) as srv:
             self.assertNotEqual(srv.server_port, other.server_port)
+
+
+class FplDoesNotAnswer(unittest.TestCase):
+    def run_main(self, *argv, page):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(sys, "argv", ["fpl.py", *argv]), mock.patch.object(fpl, "DATA", d), \
+                mock.patch.object(fpl, "HTML", os.path.join(d, "page.html")), mock.patch.object(fpl, "_run", side_effect=RuntimeError("no answer")), \
+                mock.patch.object(fpl, "log"), mock.patch.object(server, "serve") as serve:
+            if page:
+                open(fpl.HTML, "w").close()
+            try:
+                fpl.main()
+            except SystemExit as e:
+                return str(e)
+            return serve.called
+
+    def test_the_last_page_is_still_served(self):
+        self.assertIs(self.run_main("--serve", page=True), True)
+
+    def test_without_a_page_it_says_why(self):
+        self.assertIn("no answer", self.run_main("--serve", page=False))
+        self.assertIn("no answer", self.run_main(page=True))
+
+    def test_commands_that_need_data_say_so_before_the_first_run(self):
+        for flag in (["--offline"], ["--backtest"], ["--import-snapshot", "x.json"]):
+            self.assertIn("No data yet", self.run_main(*flag, page=False))
 
 
 if __name__ == "__main__":
