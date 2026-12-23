@@ -183,6 +183,8 @@ def my_team(prefs, boot, offline):
     stale = fd.cached_my_team(tid)                   # offline, or the API failed: fall back to the last good squad
     if stale:
         log(f"  using your squad from {stale['stale']} (could not fetch a fresh one)")
+    elif my:
+        log(f"  team {tid} could not be read, check the number: {my['error']}")
     return stale or my
 
 

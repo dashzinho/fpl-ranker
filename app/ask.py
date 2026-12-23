@@ -120,6 +120,8 @@ def status(board, a, now):
     if mine.get("picks"):
         text += f" {mine['free_transfers']} free transfers" + (f", {made} transfers made (synced {mine['captured']})" if made is not None else "") + ". "
         text += _flag_text(flagged) if flagged else "Nobody in the squad is flagged."
+    elif mine:
+        text += f" Your team could not be read: {mine['error']}"
     return {"hours_left": hours, "free_transfers": mine.get("free_transfers"), "transfers_made": made, "synced": mine.get("captured"), "flagged": flagged}, text
 
 

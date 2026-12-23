@@ -540,5 +540,13 @@ class FplDoesNotAnswer(unittest.TestCase):
             self.assertIn("No data yet", self.run_main(*flag, page=False))
 
 
+class WrongTeam(unittest.TestCase):
+    def test_a_team_that_cannot_be_read_is_reported(self):
+        with mock.patch.object(fd, "fetch_my_team", return_value={"error": "HTTP 404"}), mock.patch.object(fd, "cached_my_team", return_value=None), \
+                mock.patch.object(fpl, "log") as log:
+            fpl.my_team({"fpl_team_id": 9}, {"events": []}, False)
+        self.assertIn("team 9 could not be read", log.call_args[0][0])
+
+
 if __name__ == "__main__":
     unittest.main()
