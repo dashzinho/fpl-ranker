@@ -50,13 +50,17 @@ class PageScript(unittest.TestCase):
         self.assertEqual(r.stdout.strip(), "2,3,3,4,4", r.stderr[:500])
 
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
-    def test_last_weeks_triple_captain_does_not_count_in_the_next_gameweek(self):
+    def test_the_current_lineup_counts_one_captain_twice(self):
         html = open(os.path.join(ROOT, "app", "board_template.html"), encoding="utf-8").read()
-        js = ("const PL = {1: {id: 1, xp: 6}, 2: {id: 2, xp: 4}}, GW = [17], S = {h: 1}, xpG = p => p.xp, bestXI = () => null;"
-              "const D = {mine: {free_transfers: 1, picks: [{id: 1, pos: 1, cap: true, mult: 3}, {id: 2, pos: 2, cap: false, mult: 1}]}};\n"
-              + re.search(r"^function myCtx\(.*?^}", html, re.S | re.M).group(0) + "\nconsole.log(myCtx().curTotal)")
+        js = ("const PL = {1: {id: 1, xp: 6}, 2: {id: 2, xp: 4}, 3: {id: 3, xp: 9}}, GW = [17], S = {h: 1}, xpG = p => p.xp, bestXI = () => null, D = {};\n"
+              + re.search(r"^function myCtx\(.*?^}", html, re.S | re.M).group(0) + """
+              const pick = (id, pos, cap, mult) => ({id, pos, cap, mult});
+              for (const picks of [[pick(1, 1, true, 3), pick(2, 2, false, 1)],
+                                   [pick(1, 1, false, 2), pick(2, 2, false, 1), pick(3, 13, true, 0)]]) {
+                D.mine = {free_transfers: 1, picks}; console.log(myCtx().curTotal);
+              }""")
         r = subprocess.run(["node", "-e", js], capture_output=True, text=True)
-        self.assertEqual(r.stdout.strip(), "16", r.stderr[:500])
+        self.assertEqual(r.stdout.split(), ["16", "16"], r.stderr[:500])      # after a Triple Captain; after the vice took over from a benched captain
 
     def test_template_has_the_data_placeholder_once(self):
         html = open(os.path.join(ROOT, "app", "board_template.html"), encoding="utf-8").read()
