@@ -30,7 +30,7 @@ def fetch_core(log=print):
     season = boot["events"][0]["deadline_time"][:4]
     try:
         cached = load_core()[0]["events"][0]["deadline_time"][:4]
-    except FileNotFoundError:
+    except (FileNotFoundError, ValueError):          # no file yet, or one cut off by a crash: write it anew
         cached = season
     if cached != season:                             # a new season reuses every player, fixture and team id: start clean
         os.rename(DATA, f"{DATA}-{cached}")
@@ -41,8 +41,11 @@ def fetch_core(log=print):
 
 
 def save_core(boot, fixtures):
-    json.dump(boot, open(os.path.join(DATA, "bootstrap.json"), "w", encoding="utf-8"))
-    json.dump(fixtures, open(os.path.join(DATA, "fixtures.json"), "w", encoding="utf-8"))
+    for name, data in (("bootstrap.json", boot), ("fixtures.json", fixtures)):
+        path = os.path.join(DATA, name)
+        with open(path + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        os.replace(path + ".tmp", path)
 
 
 def load_core():

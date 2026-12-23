@@ -1,5 +1,6 @@
 """Run: python -m unittest discover -s tests   (from the project folder)"""
 import json, os, sys, tempfile, unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "app"))
@@ -151,7 +152,7 @@ class MyTeam(unittest.TestCase):
 
 class NewSeason(unittest.TestCase):
     """FPL reuses player and fixture ids every season, so last season's cache must not be read as this season's."""
-    def fetch(self, cached, fetched):
+    def fetch(self, cached, fetched, cut=False):
         boot = lambda y: {"events": [{"deadline_time": f"{y}-08-15T10:00:00Z"}]}           # noqa: E731
         old = fd.DATA, fd.PLAYERS, fd.get
         with tempfile.TemporaryDirectory() as d:
@@ -161,6 +162,9 @@ class NewSeason(unittest.TestCase):
             open(os.path.join(fd.PLAYERS, "1.json"), "w").close()
             if cached:
                 fd.save_core(boot(cached), [])
+            if cut:
+                with open(os.path.join(fd.DATA, "bootstrap.json"), "r+") as f:
+                    f.truncate(20)
             try:
                 fd.fetch_core(lambda *_: None)
                 return sorted(os.listdir(d)), os.listdir(fd.PLAYERS), fd.load_core()[0]["events"][0]["deadline_time"][:4]
@@ -173,6 +177,16 @@ class NewSeason(unittest.TestCase):
     def test_the_same_season_and_a_first_run_keep_the_folder(self):
         self.assertEqual(self.fetch(2026, 2026), (["data"], ["1.json"], "2026"))
         self.assertEqual(self.fetch(None, 2026), (["data"], ["1.json"], "2026"))
+
+    def test_a_cut_off_file_is_replaced_by_the_next_update(self):
+        self.assertEqual(self.fetch(2026, 2026, cut=True), (["data"], ["1.json"], "2026"))
+
+    def test_a_crash_while_saving_keeps_the_last_good_file(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(fd, "DATA", d):
+            fd.save_core({"teams": [1]}, [])
+            with self.assertRaises(TypeError):
+                fd.save_core({"teams": [2], "events": object()}, [])
+            self.assertEqual(fd.load_core(), ({"teams": [1]}, []))
 
 
 class Snapshot(unittest.TestCase):
