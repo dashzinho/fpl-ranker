@@ -1,5 +1,5 @@
 """Run: python -m unittest discover -s tests   (from the project folder)"""
-import http.server, json, os, sys, tempfile, unittest
+import http.server, json, os, sys, tempfile, threading, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -511,8 +511,24 @@ class AutoPick(unittest.TestCase):
 
 class Port(unittest.TestCase):
     def test_a_port_in_use_is_left_to_the_program_that_has_it(self):
-        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), None) as other, server.bind(None, other.server_port) as srv:
-            self.assertNotEqual(srv.server_port, other.server_port)
+        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), None) as other, mock.patch.object(server, "serves", return_value=False):
+            srv, port = server.bind(None, other.server_port, ROOT)
+            srv.server_close()
+            self.assertNotEqual(port, other.server_port)
+
+    def test_a_second_start_opens_the_page_already_served(self):
+        opened = []
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as copy, mock.patch("builtins.print"), \
+                mock.patch.object(server.webbrowser, "open", opened.append), mock.patch.object(server.Server, "serve_forever", autospec=True) as run:
+            start = lambda folder: server.serve(folder, os.path.join(folder, "page.html"), [], 8861, True)      # noqa: E731
+            start(d)
+            first = run.call_args[0][0]
+            threading.Thread(target=http.server.ThreadingHTTPServer.serve_forever, args=(first, 0.01), daemon=True).start()
+            start(d)
+            self.assertEqual((run.call_count, opened[1]), (1, opened[0]))
+            start(copy)                              # another folder has its own page
+            self.assertEqual(run.call_count, 2)
+            run.call_args[0][0].server_close(); first.shutdown(); first.server_close()
 
 
 class FplDoesNotAnswer(unittest.TestCase):

@@ -1,6 +1,6 @@
 """Tiny local server: serves the generated page and powers its "Update" button.
 
-  GET  /              the page            GET /api/status   {running, ok, message, log[], built_at}
+  GET  /              the page            GET /api/status   {running, ok, message, log[], built_at, folder}
   POST /api/refresh   starts the update flow (same command you'd run by hand) in the background
   POST /api/ai        runs the Claude Code skill "fpl-ai-insights" headlessly (read-only context in, one JSON file out)
   GET  /api/ai/status {running, ok, message, seconds, cost_usd}
@@ -14,7 +14,7 @@ local Host header (blocks DNS rebinding). Nothing outside the output folder is s
 cross-origin calls, but only from https://fantasy.premierleague.com, only for your own team id, and it only ever
 writes data/my_team_login.json after validating the payload.
 """
-import http.server, json, os, subprocess, sys, threading, time, webbrowser
+import http.client, http.server, json, os, subprocess, sys, threading, time, webbrowser
 import fpl_data as fd, fpl_extra as fd_extra, autopick, shutil
 from functools import partial
 
@@ -29,13 +29,26 @@ class Server(http.server.ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"            # on Windows it would share the port with a program already using it
 
 
-def bind(handler, port):
-    """A server on the first free port from `port`, None when ten are taken."""
+def serves(port, root):
+    """Another window already serves this same folder on that port."""
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+        c.request("GET", "/api/status")
+        return json.loads(c.getresponse().read())["folder"] == os.stat(root).st_ino
+    except Exception:                                # noqa: BLE001
+        return False
+
+
+def bind(handler, port, root):
+    """(server, its port) on the first free port from `port`. The server is None where this folder is already served: on
+    another port the browser would not have your planned transfers and sliders."""
     for p in range(port, port + 10):
         try:
-            return Server(("127.0.0.1", p), handler)
+            return Server(("127.0.0.1", p), handler), p
         except OSError:
-            continue
+            if serves(p, root):
+                return None, p
+    sys.exit(f"Could not bind a local port near {port}.")
 
 
 def serve(root, html_path, refresh_cmd, port, open_browser):
@@ -134,7 +147,7 @@ def serve(root, html_path, refresh_cmd, port, open_browser):
                 return self._json(200, {"running": ai.running, "ok": ai.ok, "message": ai.message, "seconds": ai.seconds, "cost_usd": ai.cost})
             if self.path.split("?")[0] == "/api/status":
                 return self._json(200, {"running": job.running, "ok": job.ok, "message": job.message,
-                                        "log": job.log[-12:], "built_at": built_at()})
+                                        "log": job.log[-12:], "built_at": built_at(), "folder": os.stat(root).st_ino})
             if self.path in ("/", ""): self.path = "/" + page
             return super().do_GET()
         def _cors(self):
@@ -213,11 +226,10 @@ def serve(root, html_path, refresh_cmd, port, open_browser):
             return self._json(202, {"started": True})
 
     handler = partial(H, directory=out_dir)
-    srv = bind(handler, port)
-    if srv is None:
-        sys.exit(f"Could not bind a local port near {port}.")
-    url = f"http://127.0.0.1:{srv.server_port}/"
-    print(f"Serving {page} at {url}  (Ctrl+C or close this window to stop)", flush=True)
+    srv, port = bind(handler, port, root)
+    url = f"http://127.0.0.1:{port}/"
+    print(f"Serving {page} at {url}  (Ctrl+C or close this window to stop)" if srv else f"Already running in another window: {url}", flush=True)
     if open_browser: webbrowser.open(url)
+    if srv is None: return
     try: srv.serve_forever()
     except KeyboardInterrupt: print("Stopped.")
