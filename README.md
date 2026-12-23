@@ -46,7 +46,7 @@ I built this to answer two questions FPL's own tools don't: **which fixtures are
 
 1. Install [Python](https://www.python.org/downloads/) 3.10 or newer. On Windows, tick **Add python.exe to PATH** in the installer.
 2. [Download the ZIP](https://github.com/dashzinho/fpl-ranker/archive/refs/heads/main.zip) and unzip it.
-3. On Windows, double-click `start.bat` in the unzipped folder. The page opens in your browser when it is ready: two or three minutes the first time, seconds after that.
+3. On Windows, double-click `start.bat` in the unzipped folder. The page opens in your browser when it is ready: two or three minutes the first time and once after each gameweek (the backtest), seconds otherwise.
 
 On macOS and Linux, or to use the commands below, open a terminal in that folder (`python3` if there is no `python`):
 

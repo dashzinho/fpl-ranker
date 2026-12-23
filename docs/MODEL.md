@@ -208,7 +208,7 @@ The same test on the [four past seasons](#more-data-past-seasons) (GW6 to the en
 | xG difference | −0.001 ± 0.007 (50, 64) |
 | Goals likelihood | −0.004 ± 0.002 (59, 69) |
 
-Auto-pick is ahead on none of them and clearly behind on none: it buys nothing, and costs nothing that can be measured.
+Auto-pick is ahead on none of them. It is not clearly behind either; the goals likelihood comes closest.
 
 ### Clean-sheet calibration
 
