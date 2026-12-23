@@ -190,15 +190,25 @@ The fair test: for each test gameweek, choose using **only earlier gameweeks**, 
 
 | Team model, scored on the next gameweek | Auto-pick minus default |
 |---|---|
-| Goal difference | −0.006 ± 0.012 (better in 2 of 11) |
-| xG difference | −0.018 ± 0.007 (0 of 11) |
-| Goals likelihood | +0.001 ± 0.003 (8 of 11) |
-| Points (default Score mix) | −0.07 ± 0.14 (4 of 11) |
+| Goal difference | −0.025 ± 0.010 (better in 2 of 11) |
+| xG difference | −0.033 ± 0.013 (2 of 11) |
+| Goals likelihood | +0.003 ± 0.003 (9 of 11) |
+| Points (default Score mix) | −0.10 ± 0.14 (2 of 11) |
 
-Picking the **Score mix** the same way did no better than keeping 60 / 25 / 15 (+0.07 ± 0.30 points) and chose a value weight of 0 in ten of eleven weeks. That is why auto-pick leaves the mix to you.
+Picking the **Score mix** the same way did no better than keeping 60 / 25 / 15 (+0.17 ± 0.27 points) and chose a value weight of 0 in ten of eleven weeks. That is why auto-pick leaves the mix to you.
 
 > [!NOTE]
-> Auto-pick changed its mind 7 times in these eleven gameweeks and ended no better than the default, which was chosen on four past seasons and never saw this one. One season says too little to beat four. Against the default shipped before December 2026 (`xg_weight` 0.65, `half_life_gw` 12, `prior_strength` 5, `prior_scale` 0.10) auto-pick did look better, because it moved toward the settings that are now the default.
+> Auto-pick changed its mind 6 times in these eleven gameweeks and ended no better than the default, which was chosen on four past seasons and never saw this one. One season says too little to beat four. Against the default shipped before December 2026 (`xg_weight` 0.65, `half_life_gw` 12, `prior_strength` 5, `prior_scale` 0.10) auto-pick did look better, because it moved toward the settings that are now the default.
+
+The same test on the [four past seasons](#more-data-past-seasons) (GW6 to the end, 130 gameweeks, `tools/multi_season.py`). The default was chosen on those seasons, so auto-pick is compared with the set that the other three seasons would have chosen, which never saw the season either:
+
+| Team model, scored on the next gameweek | Auto-pick minus the choice of the other seasons |
+|---|---|
+| Goal difference | −0.004 ± 0.006 (better in 53, worse in 63) |
+| xG difference | −0.001 ± 0.007 (50, 64) |
+| Goals likelihood | −0.004 ± 0.002 (59, 69) |
+
+Auto-pick is ahead on none of them and clearly behind on none: it buys nothing, and costs nothing that can be measured.
 
 ### Clean-sheet calibration
 

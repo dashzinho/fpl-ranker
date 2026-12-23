@@ -4,7 +4,8 @@ What it changes: the four team-model settings (xg_weight, half_life_gw, prior_st
 Your Score weights (outlook / perf / value) are never changed automatically: the Points measure scores the top picks
 with no budget, so it always rewards ignoring price, and a walk-forward test (pick on earlier gameweeks, score on the
 next) showed picking the mix did no better than keeping 60/25/15. The team model is safer to pick but gains little: over
-GW6-GW16 of 2026-27 it did no better than the shipped default (docs/MODEL.md).
+GW6-GW16 of 2026-27 it did no better than the shipped default, nor over four past seasons than settings chosen on the
+other three (docs/MODEL.md).
 
 "Best" = highest mean percentile of the four measures among the team-model sets, with Points averaged over every Score
 mix so the answer does not depend on your weights (computed in backtest.py as meta["best_team"]).

@@ -175,7 +175,7 @@ When a gameweek has fully finished (all matches done, FPL's `finished` flag), th
 | **Revert last pick** | Puts back the values the last pick replaced and turns auto-pick off. Every pick is logged. |
 
 > [!NOTE]
-> **Did it help?** Tested by choosing on earlier gameweeks only and scoring on the next one (GW6 to GW16): no better than keeping the default settings, and behind on xG difference (−0.018 ± 0.007). The default is the best set of four past seasons; auto-pick chases the current one. See [the walk-forward test](docs/MODEL.md#would-auto-pick-have-helped-walk-forward).
+> **Did it help?** Tested by choosing on earlier gameweeks only and scoring on the next one: no better than keeping the default settings this season (GW6 to GW16), and behind on xG difference (−0.033 ± 0.013). Over 130 gameweeks of four past seasons it did no better either than fixed settings chosen on the other three. See [the walk-forward test](docs/MODEL.md#would-auto-pick-have-helped-walk-forward).
 
 ---
 

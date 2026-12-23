@@ -3,7 +3,8 @@
 The weight-set backtest on the Model tab only has the current season, so most sets are statistically tied. This script
 re-scores the same team-model sets on past seasons from the community archive vaastav/Fantasy-Premier-League (public, no
 key), reports how stable the ordering is across seasons, and tests the way the shipped default was chosen: pick the best
-set on all seasons but one, then score it on the one left out.
+set on all seasons but one, then score it on the one left out. Auto-pick is tested against that same choice: pick on the
+season's own earlier gameweeks, score on the next.
 
 Only the three TEAM-MODEL measures can be compared: goal difference, xG difference and goals likelihood. Points cannot,
 because seasons before 2025-26 have no defensive_contribution points.
@@ -143,6 +144,16 @@ def main():
         for k in ("gd", "xgd", "ll"):
             d = np.concatenate([per[s][k][si] - per[s][k][old] for s, si in picks.items()])
             print(f"   {names[k]:30} {np.nanmean(d):+.4f} (se {float(bt._se(d, 0)):.4f})")
+        print("\nAuto-pick (choose on the season's earlier gameweeks, score on the next) minus the choice from the other seasons")
+        diff = {k: [] for k in ("gd", "xgd", "ll")}
+        for s, si in picks.items():
+            for g in range(bt.WF_START, per[s]["gd"].shape[1] + 1):
+                auto = best_set({s: {k: per[s][k][:, :g - 1] for k in diff}}, [s])
+                for k in diff:
+                    diff[k].append(per[s][k][auto, g - 1] - per[s][k][si, g - 1])
+        for k, d in diff.items():
+            d = np.array(d)[~np.isnan(d)]
+            print(f"   {names[k]:30} {d.mean():+.4f} (se {float(bt._se(d, 0)):.4f}), better in {int((d > 0).sum())} and worse in {int((d < 0).sum())} of {len(d)} gameweeks")
     print(f"\nBest by mean rank of the three measures over all seasons: {bt.TM_SETS[best_set(per, seasons)]}   (this season's auto-pick: see the Model tab)")
 
 
