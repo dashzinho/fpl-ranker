@@ -208,7 +208,7 @@ Is the model's clean-sheet chance honest? For every finished fixture, P(clean sh
 |---|---|---|---|---|---|
 | **Actual** | 8% | 28% | 25% | 37% | 35% |
 
-Over 300 team-fixtures the model predicts 23% clean sheets and 27% happened; the Brier score is 0.1888 against 0.1956 for always guessing the average, so it has some skill. The gap is about 1.4 times what 300 fixtures can show by chance, so it does **not** justify changing the goals model (for example with a Dixon-Coles correction).
+Over 300 team-fixtures the model predicts 23% clean sheets and 27% happened; the Brier score is 0.1888 against 0.1956 for always guessing the average, so it has some skill. The gap is about 1.5 times what 300 fixtures can show by chance, so it does **not** justify changing the goals model (for example with a Dixon-Coles correction).
 
 ## More data: past seasons
 
