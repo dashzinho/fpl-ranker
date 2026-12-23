@@ -568,7 +568,7 @@ function viewMine() {
     .map(q => ({q, d: xp(q) - xp(x.p)})).sort((a, b) => b.d - a.d);
   // current lineup / suggestions for next GW
   const curXI = K.filter(x => x.k.pos <= 11), curBench = K.filter(x => x.k.pos > 11);
-  const curTotal = curXI.reduce((a, x) => a + xpG(x.p, G0) * (x.k.mult || 1), 0);
+  const curTotal = curXI.reduce((a, x) => a + xpG(x.p, G0) * (x.k.cap ? 2 : 1), 0);
   const keepSet = new Set(curXI.map(x => x.p.id));
   const sug = bestXI(K.map(x => x.p), G0, keepSet);
   const sugTotal = sug ? sug.tot + sug.capXp : 0;
@@ -958,7 +958,7 @@ function myCtx() {
   const K = m.picks.map(k => ({k, p: PL[k.id]})).filter(x => x.p).sort((a, b) => a.k.pos - b.k.pos);
   const G0 = GW[0], HZ = GW.slice(0, S.h), ft = m.free_transfers, hit = ft > 0 ? 0 : 4;
   const curXI = K.filter(x => x.k.pos <= 11), keep = new Set(curXI.map(x => x.p.id));
-  const curTotal = curXI.reduce((a, x) => a + xpG(x.p, G0) * (x.k.mult || 1), 0);
+  const curTotal = curXI.reduce((a, x) => a + xpG(x.p, G0) * (x.k.cap ? 2 : 1), 0);
   const sug = bestXI(K.map(x => x.p), G0, keep), sugTotal = sug ? sug.tot + sug.capXp : 0;
   const capCur = curXI.find(x => x.k.cap), owned = new Set(K.map(x => x.p.id));
   const fh = m.fh || {};

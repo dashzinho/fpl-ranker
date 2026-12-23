@@ -49,6 +49,15 @@ class PageScript(unittest.TestCase):
         r = subprocess.run(["node", "-e", js], capture_output=True, text=True)
         self.assertEqual(r.stdout.strip(), "2,3,3,4,4", r.stderr[:500])
 
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_last_weeks_triple_captain_does_not_count_in_the_next_gameweek(self):
+        html = open(os.path.join(ROOT, "app", "board_template.html"), encoding="utf-8").read()
+        js = ("const PL = {1: {id: 1, xp: 6}, 2: {id: 2, xp: 4}}, GW = [17], S = {h: 1}, xpG = p => p.xp, bestXI = () => null;"
+              "const D = {mine: {free_transfers: 1, picks: [{id: 1, pos: 1, cap: true, mult: 3}, {id: 2, pos: 2, cap: false, mult: 1}]}};\n"
+              + re.search(r"^function myCtx\(.*?^}", html, re.S | re.M).group(0) + "\nconsole.log(myCtx().curTotal)")
+        r = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+        self.assertEqual(r.stdout.strip(), "16", r.stderr[:500])
+
     def test_template_has_the_data_placeholder_once(self):
         html = open(os.path.join(ROOT, "app", "board_template.html"), encoding="utf-8").read()
         self.assertEqual(html.count("__DATA__"), 1)
