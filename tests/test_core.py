@@ -36,10 +36,10 @@ class BanProbs(unittest.TestCase):
 
 class ReturnDates(unittest.TestCase):
     """One player, one match a week from 20 December (GW11 to GW14), projected with the given FPL news."""
-    def xp(self, status, chance, news):
+    def xp(self, status, chance, news, added="2026-12-14T09:00:00.000000Z"):
         teams = [{"id": i, "strength_overall_home": 3, "strength_overall_away": 3} for i in (1, 2)]
         sc = {k: {p: 1 for p in ("GKP", "DEF", "MID", "FWD")} for k in ("goals_scored", "clean_sheets", "goals_conceded", "defensive_contribution")}
-        player = {"id": 5, "element_type": 3, "team": 1, "status": status, "chance_of_playing_next_round": chance, "news": news, "minutes": 900,
+        player = {"id": 5, "element_type": 3, "team": 1, "status": status, "chance_of_playing_next_round": chance, "news": news, "news_added": added, "minutes": 900,
                   "web_name": "A", "first_name": "A", "second_name": "B", "now_cost": 50, "selected_by_percent": "1", "form": "1", "total_points": 40,
                   "bonus": 0, "goals_scored": 3, "assists": 2, "ep_next": "1"}
         boot = {"teams": teams, "elements": [player], "game_config": {"scoring": {**sc, "short_play": 1, "long_play": 2, "assists": 3, "saves": 1, "bonus": 1}},
@@ -61,6 +61,18 @@ class ReturnDates(unittest.TestCase):
     def test_a_suspended_player_is_back_in_full(self):
         fit = self.xp("a", None, "")[0]
         self.assertEqual(self.xp("s", 0, "Suspended until 27 Dec"), [0, fit, fit, fit])
+
+    def test_a_summer_date_is_the_summer_after_the_news(self):
+        for status, news in (("i", "ACL injury - Expected back 01 Jul"), ("s", "Suspended until 16 Aug")):
+            for added in ("2026-10-05T09:00:00.000000Z", "2027-01-04T09:00:00.000000Z"):
+                self.assertEqual(self.xp(status, 0, news, added), [0, 0, 0, 0])
+
+    def test_a_date_that_has_passed_stays_in_the_past(self):
+        fit = self.xp("a", None, "")[0]
+        self.assertEqual(self.xp("i", 0, "Knee injury - Expected back 12 Dec", "2026-11-20T09:00:00.000000Z")[1:], [fit, fit, fit])
+
+    def test_a_player_who_left_projects_nothing_whatever_the_date(self):
+        self.assertEqual(self.xp("u", 0, "Joined another club on loan - Expected back 27 Dec"), [0, 0, 0, 0])
 
     def test_without_a_date_the_chance_grows_with_the_weeks(self):
         out = self.xp("i", 0, "Knee injury - Unknown return date")

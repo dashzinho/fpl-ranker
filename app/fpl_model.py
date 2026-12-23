@@ -145,15 +145,16 @@ def avail_factor(e, k):
     return f + (1 - f) * min(1.0, k / 3.0)
 
 
-def return_date(news, season):
+def return_date(news, added):
     """(ISO date, availability in the first match from that date) when FPL's news names a return date, else None.
+    The news gives no year: it is the first such day on or after `added`, the ISO time FPL published it.
     In four past seasons injured players got 64% of their usual minutes in the first match and all of them from the
     second, suspended players all of them at once (docs/MODEL.md)."""
     m = RETURN_RE.search(news or "")
     if not m or m[3] not in MONTHS:
         return None
-    month = MONTHS.index(m[3]) + 1
-    return f"{season + (month < 7)}-{month:02d}-{int(m[2]):02d}", 0.65 if m[1] == "Expected back" else 1.0
+    day = f"{MONTHS.index(m[3]) + 1:02d}-{int(m[2]):02d}"
+    return f"{int(added[:4]) + (day < added[5:10])}-{day}", 0.65 if m[1] == "Expected back" else 1.0
 
 
 def ban_probs(y, yc90, mm, seq):
@@ -287,7 +288,6 @@ def project(boot, fixtures, hist, model, prefs, horizon_gws=8):
             x["dA"], x["dD"], x["dO"] = a, d, o
 
     pri = position_priors(boot, hist)
-    season = int(boot["events"][0]["deadline_time"][:4])
     players = []
     for e in boot["elements"]:
         rows = hist.get(e["id"])
@@ -301,7 +301,7 @@ def project(boot, fixtures, hist, model, prefs, horizon_gws=8):
         gc_pts = sc["goals_conceded"][POS_SHORT[pt]]
         dc_pts = sc["defensive_contribution"][POS_SHORT[pt]]
         seq = []
-        back = return_date(e["news"], season)
+        back = return_date(e["news"], e["news_added"]) if e["status"] != "u" else None  # u: he has left the club
         for k_gw, gw in enumerate(gws):
             for x in [x for x in up[t] if x["gw"] == gw]:
                 if not back:
