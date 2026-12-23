@@ -156,7 +156,7 @@ def players(board, a, now):
              if POS[p["p"]] in pos and (a.max_price is None or p["pr"] <= a.max_price) and p["mins"] >= a.min_minutes
              and (not a.fit or p["st"] == "a") and (mine is None or p["id"] in mine)]
     cards.sort(key=SORTS[a.sort], reverse=True)
-    cards = cards[:a.limit]
+    cards = cards[:a.limit or (15 if a.mine else 10)]
     return {"gws": gws, "sort": a.sort, "players": cards}, f"By {a.sort}, {_span(gws)}:\n" + ("\n".join(map(_line, cards)) or "nobody fits.")
 
 
@@ -168,7 +168,7 @@ def fixtures(board, a, now):
               "matches": [{"gw": f[0], "opponent": short[f[1]], "home": bool(f[2]), "difficulty": f[8]} for f in board["grid"].get(str(t["id"]), []) if f[0] in gws]}
              for t in board["teams"] if _plain(t["short"]) == want or want in _plain(t["name"])]
     if not teams:
-        sys.exit(f"No team called {a.team}.")
+        sys.exit(f"No team called {a.team}. FPL's names: {', '.join(t['name'] for t in board['teams'])}.")
     teams.sort(key=lambda t: t["difficulty"] or 9)
     lines = [f"{t['name']} {t['difficulty'] or '-'}: " + (", ".join(f"{x['opponent']} ({'H' if x['home'] else 'A'})" for x in t["matches"]) or "no match") for t in teams]
     return {"gws": gws, "teams": teams}, f"Average difficulty {_span(gws)}, 1 is easiest:\n" + "\n".join(lines)
@@ -197,7 +197,7 @@ def main(argv, path, refresh, now):
     p.add_argument("--fit", action="store_true", help="only players without an injury flag")
     p.add_argument("--mine", action="store_true", help="only your squad")
     p.add_argument("--sort", choices=SORTS, default="xpts", help="underperformance = xG+xA minus real goals and assists, per 90")
-    p.add_argument("--limit", type=int, default=10)
+    p.add_argument("--limit", type=int, help="how many (default 10, or your whole squad with --mine)")
     p.set_defaults(fn=players)
     p = sub.add_parser("fixtures", parents=[common, weeks], help="teams from the easiest run of matches to the hardest, or one team's")
     p.add_argument("team", nargs="?")

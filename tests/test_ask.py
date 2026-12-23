@@ -42,6 +42,13 @@ class Ask(unittest.TestCase):
         self.assertEqual((r["formation"], r["captain"]["id"], r["vice"]["id"], r["xpts"]), ("3-5-2", 12, 11, 40.8))
         self.assertEqual((r["bank"], r["free_transfers"], [p["sell"] for p in r["bench"]]), (1.5, 2, [4.9] * 4))
 
+    def test_mine_lists_the_whole_squad(self):
+        self.assertEqual(len(self.run_ask("players", "--mine", "--json")["players"]), 15)
+
+    def test_an_unknown_team_gets_the_names_to_choose_from(self):
+        with self.assertRaisesRegex(SystemExit, "Arsenal, Leeds, Burnley"):
+            self.run_ask("fixtures", "Tottenham")
+
     def test_status_says_when_the_team_could_not_be_read(self):
         self.assertIn("could not be read: HTTP 404", self.run_ask("status", data=board(mine={"error": "HTTP 404"})))
 
