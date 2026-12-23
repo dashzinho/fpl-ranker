@@ -25,6 +25,19 @@ class Job:
         self.running = False; self.ok = None; self.message = ""; self.log = []; self.finished_at = None
 
 
+class Server(http.server.ThreadingHTTPServer):
+    allow_reuse_address = os.name != "nt"            # on Windows it would share the port with a program already using it
+
+
+def bind(handler, port):
+    """A server on the first free port from `port`, None when ten are taken."""
+    for p in range(port, port + 10):
+        try:
+            return Server(("127.0.0.1", p), handler)
+        except OSError:
+            continue
+
+
 def serve(root, html_path, refresh_cmd, port, open_browser):
     job = Job()
     out_dir, page = os.path.dirname(html_path), os.path.basename(html_path)
@@ -200,15 +213,10 @@ def serve(root, html_path, refresh_cmd, port, open_browser):
             return self._json(202, {"started": True})
 
     handler = partial(H, directory=out_dir)
-    srv = None
-    for p in range(port, port + 10):
-        try:
-            srv = http.server.ThreadingHTTPServer(("127.0.0.1", p), handler); port = p; break
-        except OSError:
-            continue
+    srv = bind(handler, port)
     if srv is None:
         sys.exit(f"Could not bind a local port near {port}.")
-    url = f"http://127.0.0.1:{port}/"
+    url = f"http://127.0.0.1:{srv.server_port}/"
     print(f"Serving {page} at {url}  (Ctrl+C or close this window to stop)", flush=True)
     if open_browser: webbrowser.open(url)
     try: srv.serve_forever()

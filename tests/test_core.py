@@ -1,10 +1,10 @@
 """Run: python -m unittest discover -s tests   (from the project folder)"""
-import json, os, sys, tempfile, unittest
+import http.server, json, os, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "app"))
-import backtest as bt, fpl_data as fd, fpl_extra as fx, fpl_model as fm, fpl_news as fn   # noqa: E402
+import backtest as bt, fpl_data as fd, fpl_extra as fx, fpl_model as fm, fpl_news as fn, server   # noqa: E402
 
 
 class BanProbs(unittest.TestCase):
@@ -507,6 +507,12 @@ class AutoPick(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             fx.save_weights(d, {"wo": 50, "wp": 25, "wv": 25})
             self.assertEqual(json.load(open(os.path.join(d, "prefs.local.json")))["auto_pick"], False)
+
+
+class Port(unittest.TestCase):
+    def test_a_port_in_use_is_left_to_the_program_that_has_it(self):
+        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), None) as other, server.bind(None, other.server_port) as srv:
+            self.assertNotEqual(srv.server_port, other.server_port)
 
 
 if __name__ == "__main__":
