@@ -1080,9 +1080,9 @@ Object.assign(TIPS, {
 
 /* ---------- model tab: one table of weight sets (team model + Score weights) ---------- */
 Object.assign(TIPS, {
-  ws_what: 'Every combination of the team-strength model\'s four weights and the Score weights (outlook / perf / value), re-run for each finished gameweek using only earlier data, then scored on what happened. One table: the Score weights drive Rankings and Overview picks, the team-model weights drive fixture difficulty and every projection.',
+  ws_what: 'Every combination of the team-strength model\'s four weights and the Score weights (outlook / perf / value), re-run for each finished gameweek using only earlier data, then scored on what happened. One table: the Score weights drive Rankings, the team-model weights drive fixture difficulty and every projection.',
   ws_ov: 'Overall: the mean percentile of a set across the four measures, 100 is best on all of them. This is what auto-pick uses, so no single measure decides.',
-  ws_pts: 'Points: realised points over the next 3 gameweeks of the top-ranked players per position (the same top picks Overview shows), averaged over gameweeks. Depends on both the team model and the Score mix. Caution: it scores the top picks with no budget, so it always favours a low value weight; use it to compare team models, not to choose how much price should matter.',
+  ws_pts: 'Points: realised points over the next 3 gameweeks of the top-ranked players per position, averaged over gameweeks. Depends on both the team model and the Score mix. Caution: it scores the top picks with no budget, so it always favours a low value weight; use it to compare team models, not to choose how much price should matter.',
   ws_gd: 'Goal difference: how well the set\'s fixture ease ranked each gameweek\'s fixtures by the real goal difference (Spearman rank correlation). Depends on the team-model weights only.',
   ws_xgd: 'xG difference: the same, against the xG difference, which is less noisy than the score. Team-model weights only.',
   ws_ll: 'Goals likelihood: average log-probability of the goals each team really scored under the set\'s expected goals (closer to 0 is better). Rewards calibrated expected goals, not just ranking. Team-model weights only.',

@@ -44,6 +44,12 @@ I built this to answer two questions FPL's own tools don't: **which fixtures are
 
 ## 🚀 Quick start
 
+1. Install [Python](https://www.python.org/downloads/) 3.10 or newer. On Windows, tick **Add python.exe to PATH** in the installer.
+2. [Download the ZIP](https://github.com/dashzinho/fpl-ranker/archive/refs/heads/main.zip) and unzip it.
+3. On Windows, double-click `start.bat` in the unzipped folder. The page opens in your browser when it is ready: two or three minutes the first time, seconds after that.
+
+On macOS and Linux, or to use the commands below, open a terminal in that folder (`python3` if there is no `python`):
+
 ```
 python fpl.py --open               # add --team ID to load your own squad
 ```
@@ -84,7 +90,7 @@ Short text by default, `--json` for scripts (with `schema`, `gw`, `built_at` and
 | 🎯 **Expected points** | Per fixture, for every player: appearance, goals, assists (xG/xA blended with actual output, shrunk toward the position average), clean sheets, goals conceded, saves, bonus, defensive contribution and cards, scaled by the fixture model and a minutes/availability model. Blank and double gameweeks are handled automatically. |
 | 📈 **Ranking** | Composite score = weighted percentiles (within each position) of projected points over a look-ahead window, season performance index, and points per £. Weights and horizon are adjustable live in the page. |
 | 🧪 **Backtest of all of it** | The Model tab re-runs the whole pipeline for every finished gameweek on earlier data only, and scores 33,264 combinations of settings. It can adopt the best team model for you after each gameweek (auto-pick), and tests whether that actually helps. |
-| 🗂️ **Page tabs** | Overview (top 8 per position), Rankings (filters, sortable, expandable breakdown per player), Teams & fixtures (current vs preseason rating, difficulty grid), Best squad (integer-programming optimiser: budget, 3 per club, valid formation), My team (swap suggestions, needs `fpl_team_id`), Model (the backtest). More under [Pages](#-pages). |
+| 🗂️ **Page tabs** | Home (deadline, captains, what to change this week), Rankings (filters, sortable, expandable breakdown per player), Fixtures (difficulty grid, current vs preseason rating), Compare, Watch, News, Best squad (integer-programming optimiser: budget, 3 per club, valid formation), My team (lineup, transfers, planner, chips; needs `--team ID`), Model (the backtest). More under [Pages](#-pages). |
 
 ---
 

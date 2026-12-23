@@ -118,7 +118,7 @@ A set is seven numbers: the four team-model settings plus the three Score weight
 
 | Measure | What it checks | Depends on |
 |---|---|---|
-| **Points** | realised points over the next 3 gameweeks of the top-ranked players per position (3 GKP, 8 DEF, 8 MID, 5 FWD, the same picks Overview shows), averaged over gameweeks. Starts at GW4 because the player model needs history. | team model **and** Score mix |
+| **Points** | realised points over the next 3 gameweeks of the top-ranked players per position (3 GKP, 8 DEF, 8 MID, 5 FWD), averaged over gameweeks. Starts at GW4 because the player model needs history. | team model **and** Score mix |
 | **Goal difference** | how well the set's fixture ease ranked each gameweek's fixtures by the real goal difference (Spearman rank correlation, averaged over gameweeks) | team model only |
 | **xG difference** | the same against the xG difference, which is less noisy than the score | team model only |
 | **Goals likelihood** | the average log-probability of the goals each team really scored under the set's expected goals (closer to 0 is better); rewards calibrated expected goals, not only a good ranking | team model only |
