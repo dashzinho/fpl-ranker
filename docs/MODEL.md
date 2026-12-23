@@ -64,7 +64,7 @@ The 1-5 colour is a **quantile bucket across all upcoming fixtures**, not a fixe
 This replaces FPL's official fixture difficulty rating (FDR), a coarse number that does not move with form. The backtest scores the model against the official rating on the same results.
 
 > [!NOTE]
-> With the default settings, over GW1 to GW16 of this season the model's ease ranks fixtures by the real goal difference at **+0.50**, against **+0.31** for FPL's official difficulty, ahead in 15 of 16 gameweeks. Over **150 gameweeks of the last four seasons** it is **+0.46 vs +0.35**, a gap of **+0.11 ± 0.015**, ahead in 113 of 150. Details and caveats in [More data: past seasons](#more-data-past-seasons).
+> With the default settings, over GW1 to GW16 of this season the model's ease ranks fixtures by the real goal difference at **+0.50**, against **+0.38** for FPL's official difficulty as published today, ahead in 14 of 16 gameweeks. Over **150 gameweeks of the last four seasons** it is **+0.46 vs +0.35**, a gap of **+0.11 ± 0.015**, ahead in 113 of 150. Details and caveats in [More data: past seasons](#more-data-past-seasons).
 
 ### 3. Expected points
 

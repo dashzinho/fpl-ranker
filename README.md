@@ -128,7 +128,7 @@ flowchart LR
 4. **The Score.** A weighted blend of three within-position percentiles: **outlook** (projected points), **perf** (season performance) and **value** (points per £). Default weights **60 / 25 / 15**.
 
 > [!NOTE]
-> With the default settings, over GW1 to GW16 of this season the model's ease ranks fixtures by the real goal difference at **+0.50**, against **+0.31** for FPL's official difficulty, ahead in 15 of 16 gameweeks. Over **150 gameweeks of the last four seasons** it is **+0.46 vs +0.35**, a gap of **+0.11 ± 0.015**, ahead in 113 of 150. See [More data: past seasons](docs/MODEL.md#more-data-past-seasons).
+> With the default settings, over GW1 to GW16 of this season the model's ease ranks fixtures by the real goal difference at **+0.50**, against **+0.38** for FPL's official difficulty as published today, ahead in 14 of 16 gameweeks. Over **150 gameweeks of the last four seasons** it is **+0.46 vs +0.35**, a gap of **+0.11 ± 0.015**, ahead in 113 of 150. See [More data: past seasons](docs/MODEL.md#more-data-past-seasons).
 
 📖 **Formulas, every setting and the reasoning: [docs/MODEL.md](docs/MODEL.md).**
 
